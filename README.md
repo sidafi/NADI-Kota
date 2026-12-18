@@ -196,6 +196,8 @@ Kamera berpindah sendiri antar bab. Yang tampil di layar:
 
 Di akhir film ada pilihan **Ulang**, **Jelajah bebas**, atau mode lain.
 
+Screenshot di README diambil di **awal tiap bab**, jadi sebagian status (misalnya pintu) baru berubah beberapa detik setelahnya.
+
 ### Jelajah bebas
 
 Seret untuk memutar, gulir untuk zoom, seret dengan klik kanan (atau dua jari) untuk menggeser. Ikon panah **U** di pojok kanan atas menunjuk arah utara.
