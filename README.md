@@ -23,6 +23,7 @@ Konsep untuk **IARC XII Vortex Competition 2026 (ITS)**, tema #1 *AI & Digital T
 9. [Isi repositori](#9-isi-repositori)
 10. [Menjalankan dan membangun ulang](#10-menjalankan-dan-membangun-ulang)
 11. [Sumber data dan kredit](#11-sumber-data-dan-kredit)
+12. [Data pendukung](#12-data-pendukung)
 
 ---
 
@@ -279,6 +280,7 @@ NADI-Kota/
 │   └── index.html            # versi awal: simulasi konsep NADI (abstrak, non-peta)
 ├── docs/
 │   ├── img/                  # screenshot simulasi + gambar hardware (PNG)
+│   ├── data-pendukung.md     # ukuran sungai, berita banjir, kebijakan, daftar data yang perlu dicari
 │   ├── diagram/              # arsitektur.mmd, flowchart.mmd, gambar hardware (SVG)
 │   └── Spesifikasi_Tegalluar_v2_draf.md
 ├── data/
@@ -319,3 +321,19 @@ Mengambil ulang data OSM: `python3 tools/ambil_osm_tegalluar.py` (butuh akses ke
 - Dibuat dengan bantuan Claude (Anthropic) untuk simulasi, diagram, dan dokumentasi.
 
 Lisensi kode dan dokumen: tentukan sesuai kebutuhan (misalnya MIT untuk kode). Data OSM tetap tunduk pada ODbL.
+
+---
+
+## 12. Data pendukung
+
+Karena ini konsep (ide), data berfungsi sebagai **bukti masalah**, bukan bukti solusi. Ringkasnya:
+
+- **Pengukuran Ci Keruh** dari citra satelit: lebar ± 23,5 m dan ± 26,7 m, dipakai ± 24 m di simulasi.
+
+  ![Lebar Ci Keruh](docs/img/cikeruh-lebar-23m.jpg)
+  ![Ci Keruh dari atas](docs/img/cikeruh-panorama.jpg)
+
+- **Berita banjir** berulang di Tegalluar dan Bojongsoang (2021 sampai 2025), serta rencana kolam retensi Tegalluar oleh Pemkab Bandung.
+- **Daftar data yang masih perlu dicari** (BMKG, BPBD, BBWS, BPS, jurnal).
+
+Detail dan tautan sumber: [`docs/data-pendukung.md`](docs/data-pendukung.md).
