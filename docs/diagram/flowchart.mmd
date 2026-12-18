@@ -1,0 +1,24 @@
+flowchart TD
+  A(["Mulai: sensor S1-S4 membaca tinggi air tiap menit"]):::sens --> B["Prakiraan hujan masuk"]:::sens
+  B --> C{"Hujan deras<br/>diprakirakan?"}:::brain
+  C -- ya --> C1["Pompa mengosongkan kolam<br/>(siapkan ruang tampung)"]:::act
+  C -- tidak --> D
+  C1 --> D["Bandingkan air terukur<br/>dengan prediksi tanpa sumbatan"]:::brain
+  D --> E{"Dugaan sumbatan<br/>>= 30%?"}:::brain
+  E -- tidak --> A
+  E -- ya --> F["Buat perintah kerja<br/>+ papan jalan: hati-hati"]:::act
+  F --> G["Truk petugas berangkat ke S2 lalu S3<br/>(tiba ± 25 menit, bersih ± 12 menit)"]:::act
+  G --> H{"Air di S1 / hulu<br/>> 55% pipa?"}:::brain
+  H -- ya --> I["Buka pintu G2: air ke kolam retensi"]:::act
+  H -- tidak --> J
+  I --> J{"Air di saluran hilir<br/>> 80% pipa?"}:::brain
+  J -- ya --> K["Buka pintu G1: air ke lapangan bypass"]:::act
+  J -- tidak --> L
+  K --> L["Sumbatan terangkat, air turun"]:::sens
+  L --> M{"Hujan reda dan<br/>kolam berisi?"}:::brain
+  M -- ya --> N["Pompa buang air kolam ke Ci Keruh"]:::act
+  M -- tidak --> A
+  N --> O(["Selesai: jalan aman, sistem siap lagi"]):::sens
+  classDef sens fill:#d6e6fa,stroke:#1f6fd1
+  classDef brain fill:#e5dcf5,stroke:#7a4fc7
+  classDef act fill:#fbe3cc,stroke:#e07a1f

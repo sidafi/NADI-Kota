@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Simulasi NADI Kota</title>
+<meta name="claude:search" content="Simulasi 3D interaktif sistem drainase cerdas kota: sensor ultrasonik di selokan, otak AI yang membandingkan level terukur dengan level yang diharapkan, lalu menerbitkan alarm banjir, perintah kerja petugas, dan mengatur kolam retensi. Pengguna memilih skenario hujan dan sumbatan, mengatur kecepatan, mode otomatis atau manual, dan melihat grafik serta notifikasi yang bereaksi. Mirip digital twin atau panel SCADA kota.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e8ecef,#11161a);--panel:light-dark(#ffffff,#1a2127);--line:light-dark(#d3dae0,#2c363e);--ink:light-dark(#14202a,#e4ecf1);--mut:light-dark(#566673,#93a3af);--water:#2f7dd1;--clog:#b8661c;--alarm:#d7263d;--wo:#e8a800;--soft:light-dark(#f2f5f7,#141a1f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{margin:0;line-height:1.1}
+button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:8px 12px;min-height:40px}
+button:focus-visible,input:focus-visible{outline:3px solid var(--water);outline-offset:2px}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:disabled{opacity:.45;cursor:not-allowed}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between;padding:18px clamp(12px,3vw,28px) 12px}
+.top h1{font-size:clamp(26px,4vw,40px);font-weight:800;letter-spacing:-.01em}
+.top p{margin:4px 0 0;color:var(--mut);max-width:62ch}
+.scen{display:flex;flex-wrap:wrap;gap:6px}
+</style>
+<header class="top">
+  <div>
+    <h1>NADI Kota</h1>
+    <p>Simulasi satu kawasan pilot (contoh: Bojongsoang, Kab. Bandung) dengan dua kondisi, hujan biasa dan hujan deras, keduanya dengan sampah menyumbat selokan. Sensor membaca selokan, otak AI menilai kesehatan tiap ruas dan memprediksi kapan tersumbat, lalu sistem merawat dan, saat badai, mengatur ke mana air boleh pergi.</p>
+  </div>
+  <nav class="scen" id="scen" aria-label="Skenario"></nav>
+</header>
+
+<style>
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 410px;gap:14px;padding:0 clamp(12px,3vw,28px) 28px;max-width:1500px;margin:0 auto}
+@media(max-width:1020px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px}
+.pipe{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;overflow:hidden}
+.st{padding:12px 14px;border-right:1px solid var(--line);position:relative;transition:background .4s}
+.st:last-child{border-right:0}
+.st h3{font-size:16px;font-weight:800;display:flex;gap:8px;align-items:center}
+.st h3 i{width:10px;height:10px;border-radius:50%;background:var(--mut);display:inline-block}
+.st p{margin:4px 0 0;font-size:13.5px;color:var(--mut);min-height:3em}
+.st.on{background:var(--soft)}
+.st.on h3 i{background:var(--water);box-shadow:0 0 0 4px color-mix(in srgb,var(--water) 25%,transparent)}
+.st.hot h3 i{background:var(--alarm)}
+.st.warn h3 i{background:var(--wo)}
+@media(max-width:600px){.pipe{grid-template-columns:minmax(0,1fr)}.st{border-right:0;border-bottom:1px solid var(--line)}}
+#view{position:relative;height:clamp(380px,58vh,640px);margin-top:10px;overflow:hidden;background:#9fb0bd}
+#view canvas{display:block;width:100%;height:100%}
+#labels{position:absolute;inset:0;pointer-events:none}
+.lab{position:absolute;transform:translate(-50%,-100%);background:rgba(16,24,30,.82);color:#fff;font-size:12.5px;line-height:1.25;padding:4px 7px;border-radius:6px;white-space:nowrap}
+.lab b{font-weight:800}
+.lab.a{background:var(--alarm)}.lab.w{background:#9a6a00}
+.cam{position:absolute;right:10px;top:10px;display:flex;gap:6px;flex-wrap:wrap;justify-content:end}
+.cam button{min-height:34px;padding:5px 10px;background:rgba(255,255,255,.88);color:#14202a;border-color:transparent;font-size:13px}
+.hint{position:absolute;left:10px;bottom:10px;font-size:12.5px;color:#fff;background:rgba(16,24,30,.6);padding:4px 8px;border-radius:6px}
+.bar{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;padding:12px 14px;margin-top:10px}
+.clock{font-size:28px;font-weight:800;font-variant-numeric:tabular-nums}
+.seg{display:flex;gap:4px}
+.seg button{min-height:36px;padding:5px 10px}
+.rg{display:flex;flex-direction:column;gap:2px;font-size:13px;color:var(--mut)}
+.rg input{width:160px;accent-color:var(--water)}
+.prog{flex:1 1 180px;height:8px;background:var(--soft);border-radius:4px;overflow:hidden;border:1px solid var(--line)}
+.prog i{display:block;height:100%;background:var(--water);width:0}
+.note{font-size:12.5px;color:var(--mut);margin:8px 2px 0}
+</style>
+<main class="grid">
+<section>
+  <div class="card pipe">
+    <div class="st" id="sIndra"><h3><i></i>Indra</h3><p id="tIndra">Menunggu data sensor.</p></div>
+    <div class="st" id="sOtak"><h3><i></i>Otak</h3><p id="tOtak">Belum ada analisis.</p></div>
+    <div class="st" id="sAksi"><h3><i></i>Tindakan</h3><p id="tAksi">Belum ada tindakan.</p></div>
+  </div>
+  <div class="card" id="view">
+    <div id="labels"></div>
+    <div class="cam" id="cams"></div>
+    <div class="hint">Seret untuk memutar, gulir untuk zoom, klik sensor untuk memilih grafiknya</div>
+  </div>
+  <div class="card bar">
+    <button id="play" aria-pressed="true">Jeda</button>
+    <div class="clock" id="clock">12:00</div>
+    <div class="seg" id="speed" aria-label="Kecepatan"></div>
+    <button id="auto" aria-pressed="true">Mode otomatis</button>
+    <button id="reset">Ulang skenario</button>
+    <div class="prog" title="Progres skenario"><i id="prog"></i></div>
+    <label class="rg" id="rRain" hidden>Intensitas hujan: <span id="vRain">20 mm/jam</span><input type="range" id="iRain" min="0" max="110" value="20"></label>
+    <label class="rg" id="rClog" hidden>Sumbatan ruas N2–N3: <span id="vClog">0%</span><input type="range" id="iClog" min="0" max="85" value="0"></label>
+  </div>
+  <p class="note">Kawasan pilot hanya contoh pemilihan lokasi; data, parameter hidrolik dan geometri saluran bersifat simulasi untuk ilustrasi konsep, bukan data lapangan.</p>
+</section>
+
+<style>
+.side{display:flex;flex-direction:column;gap:12px}
+.side .card{padding:14px}
+.side h2{font-size:17px;font-weight:800;margin-bottom:8px}
+.chips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.chip{padding:6px 8px;text-align:left;min-height:52px;line-height:1.2}
+.chip b{display:block;font-size:14px}
+.chip span{font-size:12.5px;color:var(--mut)}
+.chip[aria-pressed=true] span{color:inherit;opacity:.8}
+.chip.a{border-color:var(--alarm);box-shadow:inset 0 -3px 0 var(--alarm)}
+.chip.w{border-color:var(--wo);box-shadow:inset 0 -3px 0 var(--wo)}
+#chart{width:100%;height:210px;display:block;margin-top:10px}
+.leg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px;color:var(--mut);margin-top:4px}
+.leg i{display:inline-block;width:14px;height:3px;vertical-align:middle;margin-right:5px;background:var(--water)}
+.kpi{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.kpi div{background:var(--soft);border-radius:8px;padding:8px 10px}
+.kpi b{display:block;font-size:26px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1}
+.kpi span{font-size:12.5px;color:var(--mut)}
+.kpi .bad b{color:var(--alarm)}
+</style>
+<aside class="side">
+  <div class="card">
+    <h2>Sensor ultrasonik di selokan</h2>
+    <div class="chips" id="chips"></div>
+    <canvas id="chart" aria-label="Grafik level air terukur dan level yang diharapkan"></canvas>
+    <div class="leg"><span><i></i>Level terukur</span><span><i style="background:repeating-linear-gradient(90deg,var(--mut) 0 4px,transparent 4px 7px)"></i>Level yang diharapkan AI</span><span><i style="background:var(--clog)"></i>Selisih (residual)</span><span><i style="background:color-mix(in srgb,var(--water) 35%,transparent);height:8px"></i>Hujan</span></div>
+  </div>
+  <div class="card">
+    <h2>Kesehatan saluran dan sisa umur</h2>
+    <div id="hi"></div>
+    <p class="note">Health Index (HI) 100 = saluran bersih, dihitung dari selisih level terukur dan level yang diharapkan. RUL = perkiraan waktu sampai HI turun ke 45 bila tren berlanjut. Perawatan dijadwalkan sebelum itu.</p>
+  </div>
+  <div class="card">
+    <h2>Dampak alarm</h2>
+    <div class="kpi">
+      <div class="bad"><b id="kConv">0</b><span>Alarm sistem threshold tetap (30 cm)</span></div>
+      <div><b id="kNadi">0</b><span>Alarm NADI (sumbatan + banjir)</span></div>
+      <div><b id="kLead">–</b><span>Waktu peringatan sebelum genangan</span></div>
+      <div><b id="kStreet">0 cm</b><span>Genangan jalan tertinggi</span></div>
+    </div>
+  </div>
+</aside>
+</main>
+
+<style>
+.low{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;padding:0 clamp(12px,3vw,28px) 40px;max-width:1500px;margin:0 auto}
+@media(max-width:1020px){.low{grid-template-columns:minmax(0,1fr)}}
+.low .card{padding:14px}
+.low h2{font-size:17px;font-weight:800;margin-bottom:10px}
+.wo{border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:8px}
+.wo h3{font-size:15px;display:flex;justify-content:space-between;gap:8px}
+.wo p{margin:4px 0 8px;font-size:13.5px;color:var(--mut)}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;font-size:12px;color:var(--mut)}
+.steps span{border-top:4px solid var(--line);padding-top:3px}
+.steps span.d{border-color:var(--wo);color:var(--ink)}
+.acts{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.pond{display:flex;align-items:center;gap:10px;font-size:13.5px;margin-bottom:10px}
+.pond .tank{width:44px;height:56px;border:2px solid var(--mut);border-top:0;border-radius:0 0 6px 6px;position:relative;overflow:hidden;flex:none}
+.pond .tank i{position:absolute;left:0;right:0;bottom:0;background:var(--water);transition:height .3s}
+.empty{color:var(--mut);font-size:13.5px}
+.phone{background:var(--soft);border-radius:18px;padding:10px;max-height:360px;overflow:auto;border:1px solid var(--line)}
+.msg{background:var(--panel);border-radius:12px;padding:8px 10px;margin-bottom:8px;font-size:13.5px;border-left:4px solid var(--water)}
+.msg.a{border-left-color:var(--alarm)}.msg.w{border-left-color:var(--wo)}
+.msg b{display:block;font-size:13px}
+.msg small{color:var(--mut)}
+.log{list-style:none;margin:0;padding:0;max-height:360px;overflow:auto;font-size:13.5px}
+.log li{display:grid;grid-template-columns:48px minmax(0,1fr);gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
+.log time{font-variant-numeric:tabular-nums;color:var(--mut)}
+.hi{display:grid;grid-template-columns:58px minmax(0,1fr) 138px;gap:8px;align-items:center;font-size:13px;margin:7px 0}
+.hb{height:10px;background:var(--soft);border:1px solid var(--line);border-radius:5px;overflow:hidden}
+.hb i{display:block;height:100%;transition:width .4s,background .4s}
+.hi span:last-child{color:var(--mut);line-height:1.2}
+.hi b{font-variant-numeric:tabular-nums}
+.log li.a span{color:var(--alarm);font-weight:600}.log li.w span{color:light-dark(#8a5f00,#f0c040);font-weight:600}
+</style>
+<section class="low">
+  <div class="card">
+    <h2>Tindakan dan perintah kerja</h2>
+    <div class="pond"><div class="tank"><i id="pTank"></i></div><div><b id="pTxt">Kolam retensi 55%</b><br><span id="pMode" class="empty">Mode normal: pompa mati, pintu air tertutup</span></div></div>
+    <div class="pond"><div class="tank"><i id="sTank" style="background:#4f9a6a"></i></div><div><b id="sTxt">Lapangan (area korban) 0%</b><br><span id="sMode" class="empty">Pintu bypass tertutup. Palang naik, papan: AMAN.</span></div></div>
+    <div class="acts" id="acts">
+      <button id="bDispatch" disabled>Kirim petugas</button>
+      <button id="bPond">Kosongkan kolam</button>
+      <button id="bGate">Buka pintu bypass</button>
+      <button id="bWarn" disabled>Kirim peringatan warga</button>
+    </div>
+    <div id="wos"><p class="empty">Belum ada perintah kerja. Perintah muncul saat AI memprediksi sumbatan atau mendeteksinya.</p></div>
+  </div>
+  <div class="card">
+    <h2>Notifikasi terkirim</h2>
+    <div class="phone" id="phone"><p class="empty">Belum ada notifikasi.</p></div>
+  </div>
+  <div class="card">
+    <h2>Log keputusan</h2>
+    <ul class="log" id="log"></ul>
+  </div>
+</section>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const DIVC=1.6,SACV=110;
+const D=60,DUR=360,K=[.0108,.0132,.0096,.0084],CAP=[1.4,2.4,3.2,3.9],BASE=.08;
+const NX=[-30,-10,10,30],SEGX=[[-45,-20],[-20,0],[0,20],[20,47]],CZ=-4,DEPTH=1.6;
+const bump=(t,c,w,p)=>p*Math.exp(-((t-c)**2)/(2*w*w));
+const ui={rain:20,clog:0,auto:true,speed:1,playing:!matchMedia('(prefers-reduced-motion: reduce)').matches,sel:1,scen:'deras'};
+const SC={
+ biasa:{name:'Hujan biasa + sampah',rain:t=>3+bump(t,250,32,40),clog:t=>Math.min(.75,.02+t/130*.73)},
+ deras:{name:'Hujan deras + sampah hanyut',rain:t=>4+bump(t,205,30,96),clog:t=>t<175?.03:Math.min(.65,.03+(t-175)/20*.62)}
+};
+const rainAt=t=>Math.max(0,SC[ui.scen].rain(t));
+const fmt=t=>{const m=720+Math.round(t);return String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
+let S;
+function fresh(){
+ const z=()=>[0,0,0,0];
+ S={t:0,h:[4,4,4,4],tw:[4,4,4,4],st:z(),pond:.55,clog:.02,clog0:0,cleaning:false,cleaned:false,flow:z(),R:0,fc:0,
+  meas:z(),res:z(),convOn:[false,false,false,false],conv:0,nadi:0,firstOv:null,warn:null,warnSent:false,calm:0,maxSt:0,
+  blk:null,pred:null,wos:[],woN:0,hi:[100,100,100,100],hn:[0,0,0,0],hm:null,hmH:[[],[],[],[]],twH:[[],[],[],[]],flowTw:[0,0,0,0],hiH:[[],[],[],[]],rul:[null,null,null,null],g:{open:0,fill:0},gTw:{open:0,fill:0},board:'aman',road:false,pondMode:'normal',truck:{s:'idle',x:-58,px:-58,wo:null,timer:0},
+  hist:{m:[[],[],[],[]],e:[[],[],[],[]],r:[]},done:false,ind:'',otak:'',aksi:''};
+}
+fresh();
+
+/* ---------- hydraulics ---------- */
+function hyd(h,st,pond,R,clog,dt,flow,g){
+ let up=0;
+ for(let i=0;i<4;i++){
+  let I=K[i]*R+BASE+up;
+  if(st&&st[i]>0&&h[i]<D-4){const b=Math.min(st[i],.3*dt);st[i]-=b;I+=b/dt}
+  let cap=CAP[i]*(i===1?1-clog:1);
+  if(i===3&&pond>.9)cap*=Math.max(.2,(1-pond)/.1);
+  const O=cap*Math.pow(Math.max(h[i],0)/D,1.5);
+  let od=0;
+  if(g&&i===1){if(g.open&&g.fill<1){od=DIVC*Math.min(1,Math.max(h[i],0)/D);g.fill=Math.min(1,g.fill+od*dt/SACV)}else if(!g.open)g.fill=Math.max(0,g.fill-.006*dt)}
+  h[i]+=(I-O-od)*dt;
+  if(h[i]>D){if(st)st[i]+=(h[i]-D)*.5;h[i]=D}
+  if(h[i]<0)h[i]=0;
+  if(flow)flow[i]=O;
+  up=O;
+ }
+ if(st)for(let i=0;i<4;i++)st[i]=Math.max(0,st[i]-.02*dt);
+ return up;
+}
+const pumpOn=m=>m!=='normal',gateOpen=m=>m==='kuras';
+function pondStep(p,O3,mode,dt){p+=O3*dt*.0025-.0015*dt-(pumpOn(mode)?.006:0)*dt-(gateOpen(mode)?.004:0)*dt;return Math.min(1,Math.max(.02,p))}
+
+function predict(mins){
+ const h=S.h.slice(),st=S.st.slice(),g={open:S.g.open,fill:S.g.fill};let p=S.pond;const clog=S.clog;
+ for(let m=1;m<=mins;m++){
+  const R=rainAt(S.t+m);
+  for(let k=0;k<4;k++){const O=hyd(h,st,p,R,clog,.25,null,g);p=pondStep(p,O,S.pondMode,.25)}
+  for(let i=0;i<4;i++)if(h[i]>=D-.5||st[i]>.5)return{eta:m,node:i};
+ }
+ return null;
+}
+
+/* ---------- logging ---------- */
+const logEl=$('#log'),phone=$('#phone');
+function log(type,txt){const li=document.createElement('li');li.className=type;li.innerHTML='<time></time><span></span>';li.firstChild.textContent=fmt(S.t);li.lastChild.textContent=txt;logEl.prepend(li);while(logEl.children.length>60)logEl.lastChild.remove()}
+function notify(type,to,txt){if(phone.querySelector('.empty'))phone.innerHTML='';const d=document.createElement('div');d.className='msg '+type;d.innerHTML='<b></b><span></span><br><small></small>';d.children[0].textContent=to;d.children[1].textContent=txt;d.children[3].textContent=fmt(S.t)+' · via WhatsApp';phone.prepend(d)}
+
+/* ---------- actions ---------- */
+const segN=['N1–N2','N2–N3','N3–N4','N4–kali'];
+const rulTxt=m=>m<60?'±'+Math.round(m)+' mnt':'±'+(m/60).toFixed(1).replace('.',',')+' jam';
+function createWO(b){
+ const w={id:'WO-'+String(++S.woN).padStart(3,'0'),seg:b.seg,conf:b.conf,kind:b.pred?'Prediktif':'Reaktif',hi:b.hi,rul:b.rul,prio:(S.fc>=40||(b.pred&&b.hi<60))?'Tinggi':'Sedang',st:0,t:S.t};
+ S.wos.unshift(w);S.nadi++;
+ if(b.pred){
+  const why=b.rul!=null?`sisa umur ${rulTxt(b.rul)}`:'kondisi buruk';
+  log('w',`AI: kesehatan ruas ${segN[b.seg]} ${Math.round(b.hi)}/100, ${why}. ${w.id} perawatan prediktif dibuat sebelum tersumbat parah.`);
+  notify('w','Tim drainase kelurahan',`${w.id}: perawatan prediktif ruas ${segN[b.seg]}. Kesehatan ${Math.round(b.hi)}/100, ${why}. Prioritas ${w.prio.toLowerCase()}.`);
+  S.aksi=`${w.id}: perawatan prediktif dijadwalkan untuk ruas ${segN[b.seg]}.`;
+ }else{
+  log('w',`AI: sumbatan di ruas N${b.seg+1}–N${b.seg+2} (keyakinan ${Math.round(b.conf*100)}%). ${w.id} dibuat.`);
+  notify('w','Tim drainase kelurahan',`${w.id}: bersihkan ruas N${b.seg+1}–N${b.seg+2}. Prioritas ${w.prio.toLowerCase()}${S.fc>=40?', hujan lebat diprakirakan dalam 90 menit':''}.`);
+  S.aksi=`${w.id} dibuat untuk ruas N${b.seg+1}–N${b.seg+2}.`;
+ }
+ if(ui.auto)dispatch(w);
+}
+function dispatch(w){
+ if(!w||w.st>0||S.truck.s!=='idle')return;
+ w.st=1;S.truck.s='go';S.truck.wo=w;
+ log('w',`${w.id} dikirim. Truk petugas berangkat dari depo.`);
+ S.aksi=`Truk petugas menuju ruas N${w.seg+1}–N${w.seg+2}.`;
+ cmd(new THREE.Vector3(-58,2,8));
+}
+function sendWarn(){
+ if(!S.warn||S.warnSent)return;S.warnSent=true;
+ const n=S.warn.node+1,eta=S.warn.eta;
+ notify('a','Warga sekitar N'+n,eta>0?`Peringatan genangan: air diperkirakan meluap ke jalan sekitar N${n} dalam ±${eta} menit. Pindahkan kendaraan dan barang dari lantai bawah.`:`Genangan sedang terjadi di sekitar N${n}. Hindari ruas jalan ini.`);
+ notify('a','Sekolah dekat N2','Peringatan banjir aktif. Tahan siswa di dalam gedung sampai status aman.');
+ log('a',`Peringatan banjir dikirim ke warga dan sekolah (perkiraan ${eta} menit sebelum meluap).`);
+ S.aksi='Peringatan banjir dikirim, lampu sirene sekolah menyala.';
+ cmd(new THREE.Vector3(-10,9,18));
+}
+function setPond(m,why){
+ if(S.pondMode===m)return;S.pondMode=m;
+ const txt={normal:'Kolam kembali normal: pompa mati, pintu air tertutup.',kuras:'Kolam dikosongkan lebih dulu: pintu air dibuka, pompa menyala.',badai:'Mode badai: pintu air ditutup, pompa tetap menyala.'}[m];
+ log(m==='normal'?'':'w',txt+(why?' '+why:''));
+ if(m!=='normal')notify('w','Operator kolam retensi',txt+(why?' '+why:''));
+ S.aksi=txt;cmd(new THREE.Vector3(62,3,-3));
+}
+
+function setGate(o,why){
+ if(S.g.open===o)return;S.g.open=o;
+ const txt=o?'Pintu bypass dibuka: kelebihan air dialirkan ke lapangan (area korban).':'Pintu bypass ditutup.';
+ log(o?'w':'',txt+(why?' '+why:''));
+ if(o)notify('w','Pengelola lapangan kota','Lapangan dipakai sementara sebagai penampung air agar jalan dan sekolah tidak tergenang. '+(why||''));
+ S.aksi=txt;cmd(GP);
+}
+function setRoad(){
+ const road=S.st[0]>1||S.st[1]>1,board=road?'alihkan':(S.warn?'awas':'aman');
+ if(road!==S.road){S.road=road;log(road?'a':'',road?'Palang jalan turun dan papan elektronik menyala: GENANGAN, ALIHKAN.':'Palang jalan naik, papan kembali AMAN.');if(road)S.aksi='Palang jalan turun, lalu lintas dialihkan.'}
+ S.board=board;
+}
+
+/* ---------- decision (every 5 sim-min) ---------- */
+function decide(){
+ let fc=0;for(let k=0;k<=90;k+=5)fc=Math.max(fc,rainAt(S.t+k));S.fc=fc;
+ let b=null;
+ for(let i=0;i<3;i++)if(S.res[i]>5&&S.res[i+1]<3){b={seg:i,conf:Math.min(.98,.6+(S.res[i]-5)/25)};break}
+ S.blk=b;
+ for(let i=0;i<4;i++){
+  const hi=S.hi[i],rl=S.rul[i];
+  if(((hi<85&&rl!==null&&rl<=90)||hi<60)&&!S.wos.some(w=>w.seg===i&&w.st<3)&&!(S.cleaned&&i===1)){createWO({seg:i,conf:Math.min(.97,.65+(85-hi)/80),pred:true,rul:rl,hi});break}
+ }
+ if(b)S.hi[b.seg]=Math.min(S.hi[b.seg],100-Math.min(60,Math.max(0,S.res[b.seg])*5));
+ if(b&&!S.wos.some(w=>w.seg===b.seg&&w.st<3)&&!(S.cleanT!=null&&S.t-S.cleanT<45))createWO(b);
+ const p=predict(60);S.pred=p;
+ const ov=S.st.some(x=>x>.5);
+ if(!S.warn&&(p||ov)){
+  S.warn={t:S.t,node:p?p.node:S.st.indexOf(Math.max(...S.st)),eta:p?p.eta:0};S.nadi++;S.calm=0;
+  log('a',`AI: model memprakirakan air meluap di N${S.warn.node+1} dalam ±${S.warn.eta} menit.`);
+  if(ui.auto)sendWarn();
+ }else if(S.warn){
+  if(!p&&!ov&&S.h.every(x=>x<D-3)){if(++S.calm>=3){log('','Prakiraan aman. Status banjir dicabut.');notify('','Warga sekitar','Status kembali normal, saluran mengalir lancar.');S.warn=null;S.warnSent=false}}
+  else S.calm=0;
+ }
+ if(ui.auto){
+  const need=(S.warn&&S.warn.node<=1)||S.st[1]>.2||S.h[1]>=D-8;
+  if(need&&S.g.fill<.9)setGate(1,'Risiko luapan di sekitar N2.');
+  else if(S.g.open&&S.g.fill>=1)setGate(0,'Area korban penuh.');
+  else if(S.g.open&&!need&&S.h[1]<D*.5&&S.R<20)setGate(0,'Risiko luapan turun.');
+ }
+ if(ui.auto)setRoad();
+ if(ui.auto){
+  if(S.R>=40)setPond('badai','Hujan lebat sedang berlangsung.');
+  else if(fc>=60&&S.pond>.25)setPond('kuras',`Prakiraan hujan ${Math.round(fc)} mm/jam dalam 90 menit.`);
+  else if(fc<30&&S.R<15&&S.pondMode!=='normal')setPond('normal');
+  else if(S.pondMode==='kuras'&&S.pond<=.15)setPond('badai','Kolam sudah cukup kosong, siap menampung.');
+ }
+ // stage texts
+ const r=S.res.map(x=>(x>=0?'+':'')+x.toFixed(0));
+ if(S.warn)S.otak=`Banjir diprakirakan di N${S.warn.node+1} (±${S.warn.eta} menit).${S.g.open?' Bypass aktif, air dialihkan ke lapangan.':''} Residual: ${r.join(' / ')} cm.`;
+ else if(b)S.otak=`Level N${b.seg+1} ${S.res[b.seg].toFixed(0)} cm di atas yang diharapkan, N${b.seg+2} normal: sumbatan di antaranya.`;
+ else if(S.hi.some(x=>x<85)){const i=S.hi.indexOf(Math.min(...S.hi));S.otak=`Kesehatan ruas ${segN[i]} ${Math.round(S.hi[i])}/100${S.rul[i]!==null?`, tren turun: kritis dalam ${rulTxt(S.rul[i])}`:''}.`}
+ else S.otak=`Level sesuai hujan ${Math.round(S.R)} mm/jam. Residual ${r.join(' / ')} cm, semua wajar.`;
+}
+
+/* ---------- one simulated minute ---------- */
+function minute(){
+ const R=rainAt(S.t);S.R=R;
+ if(S.cleaning)S.clog=Math.max(.04,S.clog-S.clog0/20);
+ else if(!S.cleaned)S.clog=SC[ui.scen].clog(S.t);
+ for(let k=0;k<4;k++){
+  const O=hyd(S.h,S.st,S.pond,R,S.clog,.25,S.flow,S.g);
+  S.gTw.open=S.g.open;hyd(S.tw,null,S.pond,R,0,.25,S.flowTw,S.gTw);
+  S.pond=pondStep(S.pond,O,S.pondMode,.25);
+ }
+ // truck
+ const T=S.truck;T.px=T.x;
+ if(T.s==='go'){T.x=Math.min(0,T.x+4);if(T.x>=0){T.s='clean';T.timer=20;S.cleaning=true;S.clog0=S.clog;T.wo.st=2;log('w',`${T.wo.id}: petugas tiba, mulai membersihkan sumbatan.`);S.aksi='Petugas membersihkan sumbatan di ruas N2–N3.'}}
+ else if(T.s==='clean'){if(--T.timer<=0){T.s='back';S.cleaning=false;S.cleaned=true;T.wo.st=3;S.cleanT=S.t;S.hn[T.wo.seg]=0;S.hiH[T.wo.seg]=[];log('',`${T.wo.id} selesai. Saluran kembali mengalir.`);notify('','Tim drainase kelurahan',`${T.wo.id} ditutup otomatis: residual level kembali normal.`);S.aksi=`${T.wo.id} selesai.`}}
+ else if(T.s==='back'){T.x=Math.max(-58,T.x-4);if(T.x<=-58){T.s='idle';T.wo=null}}
+ // sensing
+ for(let i=0;i<4;i++){
+  const m=Math.max(0,S.h[i]+(Math.random()+Math.random()-1)*.8);S.meas[i]=m;
+  S.res[i]=.7*S.res[i]+.3*(m-S.tw[i]);
+  S.hist.m[i].push(m);S.hist.e[i].push(S.tw[i]);
+  if(!S.convOn[i]&&m>30){S.convOn[i]=true;S.conv++}
+  if(S.convOn[i]&&m<26)S.convOn[i]=false;
+ }
+ if(!S.hm)S.hm=S.meas.slice();
+ for(let i=0;i<4;i++){
+  // Health Index: kapasitas alir efektif = (level diharapkan / level terukur)^1,5, dikoreksi lag basin (h_ss = h + tau*dh/dt)
+  S.hm[i]+=(S.meas[i]-S.hm[i])*.25;
+  const A=S.hmH[i],B=S.twH[i];A.push(S.hm[i]);B.push(S.tw[i]);
+  if(A.length>12){
+   const dm=(A[A.length-1]-A[A.length-11])/10,dt_=(B[B.length-1]-B[B.length-11])/10;
+   const tau=h=>Math.min(90,h/(1.5*Math.max(S.flowTw[i],.03)));
+   const hss=Math.max(1,S.hm[i]+tau(S.hm[i])*dm),tss=Math.max(1,S.tw[i]+tau(S.tw[i])*dt_);
+   if(S.tw[i]>3&&S.meas[i]<D-3&&S.tw[i]<D-3&&!S.g.open){
+    const rc=Math.min(1,Math.pow(tss/hss,1.5))*100;
+    S.hi[i]+=(rc-S.hi[i])*Math.max(.05,1/(S.hn[i]++ +4));
+   }
+  }
+  const H=S.hiH[i];H.push(S.hi[i]);const n=H.length;
+  if(n>30){const sl=(H[n-1]-H[n-31])/30;S.rul[i]=sl<-.1?Math.max(0,(S.hi[i]-45)/-sl):null}else S.rul[i]=null;
+ }
+ S.hist.r.push(R);
+ const ms=Math.max(...S.st);S.maxSt=Math.max(S.maxSt,ms);
+ if(S.firstOv===null&&(S.h.some(x=>x>=D-.01)||ms>.3)){S.firstOv=S.t;const n=S.h.indexOf(Math.max(...S.h))+1;log('a',`Air meluap ke jalan di sekitar N${n}.`)}
+ S.ind=`4 node aktif, 1 data/menit. Hujan ${Math.round(R)} mm/jam. Level: ${S.meas.map(x=>x.toFixed(0)).join(' / ')} cm.`;
+ if(S.t%5===0)decide();
+ S.t++;
+ if(S.t>=DUR){S.done=true;ui.playing=false;log('',`Skenario selesai. Alarm threshold tetap: ${S.conv}, alarm NADI: ${S.nadi}.`);syncPlay()}
+}
+
+/* ---------- three.js scene ---------- */
+const view=$('#view'),labels=$('#labels');
+const R3=new THREE.WebGLRenderer({antialias:true});
+R3.setPixelRatio(Math.min(2,devicePixelRatio));view.prepend(R3.domElement);
+const scene=new THREE.Scene();
+const sky=new THREE.Color('#b9c7d2');scene.background=sky.clone();scene.fog=new THREE.Fog(sky.clone(),90,230);
+const cam=new THREE.PerspectiveCamera(45,1,.5,600);cam.position.set(18,46,72);
+const ctl=new THREE.OrbitControls(cam,R3.domElement);ctl.target.set(8,0,-2);ctl.enableDamping=true;ctl.maxPolarAngle=1.45;ctl.update();
+scene.add(new THREE.HemisphereLight('#dfe9f1','#4c5560',.95));
+const sun=new THREE.DirectionalLight('#ffffff',.7);sun.position.set(30,60,40);scene.add(sun);
+const M=(c,o={})=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.85},o));
+const box=(w,h,d,mat,x,y,z)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);scene.add(m);return m};
+// ground with channel gap
+const gMat=M('#8f978d'),rMat=M('#3d4247'),swMat=M('#a9aca6');
+box(240,.4,75,gMat,10,-.2,-42.7);
+box(240,.4,83,gMat,10,-.2,38.7);
+box(55,.4,2.4,gMat,-72.5,-.2,CZ);box(70,.4,2.4,gMat,82,-.2,CZ);
+box(240,.06,10.5,rMat,10,.03,3.75);
+box(240,.08,1.3,swMat,10,.04,-2.15);
+for(let x=-100;x<120;x+=8)box(3.5,.07,.25,M('#d9d6c8'),x,.07,3.75);
+// channel
+const cMat=M('#7b7f80');
+box(92,.2,2.6,M('#4b4f50'),1,-DEPTH-.1,CZ);
+box(92,DEPTH,.2,cMat,1,-DEPTH/2,CZ-1.3);box(92,DEPTH,.2,cMat,1,-DEPTH/2,CZ+1.3);
+// water segments
+const wMat=M('#2f7dd1',{transparent:true,opacity:.82,roughness:.25,metalness:.1});
+const water=SEGX.map(([a,b])=>{const m=new THREE.Mesh(new THREE.BoxGeometry(b-a,1,2.4),wMat);m.position.set((a+b)/2,0,CZ);scene.add(m);return m});
+const wDisp=[4,4,4,4];
+// street flood planes
+const fMat=SEGX.map(()=>new THREE.MeshStandardMaterial({color:'#3a86d6',transparent:true,opacity:0,roughness:.15}));
+const floods=SEGX.map(([a,b],i)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(b-a,.1,12),fMat[i]);m.position.set((a+b)/2,.08,3);scene.add(m);return m});
+const fDisp=[0,0,0,0];
+// trash pile at clog point
+const trash=[];const tc=['#e9e4d8','#3c6fb6','#c43b2e','#d8c07a','#5c5c5c','#e0e0e0'];
+for(let i=0;i<34;i++){const s=.25+Math.random()*.45;const m=box(s,s*.6,s,M(tc[i%6]),(Math.random()-.5)*2.6,-DEPTH+.1+Math.floor(i/9)*.32+Math.random()*.1,CZ+(Math.random()-.5)*2);m.rotation.y=Math.random()*3;trash.push(m)}
+// flow particles
+const PN=260,pPos=new Float32Array(PN*3),pX=[];
+for(let i=0;i<PN;i++){pX.push(-45+Math.random()*92);pPos[i*3+2]=CZ+(Math.random()-.5)*2}
+const pGeo=new THREE.BufferGeometry();pGeo.setAttribute('position',new THREE.BufferAttribute(pPos,3));
+scene.add(new THREE.Points(pGeo,new THREE.PointsMaterial({color:'#d8ecff',size:.28})));
+// sensors
+const heads=[],leds=[],beams=[],rings=[];
+NX.forEach((x,i)=>{
+ box(.25,3.2,.25,M('#59626a'),x,1.6,CZ-2.6);
+ box(.18,.18,2.8,M('#59626a'),x,3.1,CZ-1.3);
+ const h=box(.9,.5,.9,M('#f1f3f2'),x,2.85,CZ);h.userData.i=i;heads.push(h);
+ const l=new THREE.Mesh(new THREE.SphereGeometry(.2,12,8),new THREE.MeshBasicMaterial({color:'#2f7dd1'}));l.position.set(x,3.2,CZ);scene.add(l);leds.push(l);
+ const bm=new THREE.Mesh(new THREE.CylinderGeometry(.06,.06,1,6),new THREE.MeshBasicMaterial({color:'#9fd3ff',transparent:true,opacity:.5}));scene.add(bm);beams.push(bm);
+ const rg=new THREE.Mesh(new THREE.TorusGeometry(.5,.04,6,24),new THREE.MeshBasicMaterial({color:'#bfe3ff',transparent:true}));rg.rotation.x=Math.PI/2;scene.add(rg);rings.push(rg);
+});
+// houses
+const roofs=['#9b4a36','#6d7f8c','#a7733f','#4f6b5c','#7d5a7a'];
+for(let i=0;i<16;i++){const x=-60+i*8.5+Math.random()*2,w=5+Math.random()*2,h=3+Math.random()*3;box(w,h,6,M('#d9d2c3'),x,h/2,-13-Math.random()*3);box(w+.4,.5,6.4,M(roofs[i%5]),x,h+.25,-14.5)}
+for(let i=0;i<9;i++){const x=20+i*9;if(x>44&&x<84)continue;const h=3+Math.random()*4;box(6,h,6,M('#cfc8b8'),x,h/2,16+Math.random()*3)}
+// school with beacon
+box(14,6,8,M('#e6dcc2'),-10,3,18);box(14.6,.5,8.6,M('#b1452f'),-10,6.25,18);
+const bcn=new THREE.Mesh(new THREE.CylinderGeometry(.5,.5,.8,12),new THREE.MeshBasicMaterial({color:'#5a2a2a'}));bcn.position.set(-10,6.9,18);scene.add(bcn);
+const bLight=new THREE.PointLight('#ff3040',0,40);bLight.position.set(-10,8,18);scene.add(bLight);
+// retention pond + pump + gate + river
+const pw=M('#8a8d8a');
+box(14,3,.5,pw,55,1.5,-10);box(14,3,.5,pw,55,1.5,4);box(.5,3,14,pw,48,1.5,-3);box(.5,3,14,pw,62,1.5,-3);
+box(13.5,.2,13.5,M('#5b5f5a'),55,.1,-3);
+const pondW=new THREE.Mesh(new THREE.BoxGeometry(13.4,1,13.4),wMat);pondW.position.set(55,0,-3);scene.add(pondW);
+const gate=box(.4,2.6,3,M('#c9a227',{metalness:.4}),62.3,1.3,-3);
+box(8,.6,.6,M('#6b6f73'),66,.4,-3);
+box(5,3.5,4,M('#b8b9b4'),64,1.75,-13);
+const fan=new THREE.Mesh(new THREE.CylinderGeometry(1.2,1.2,.25,6),M('#30353a',{metalness:.5}));fan.position.set(64,3.7,-13);scene.add(fan);
+box(10,.1,200,M('#3f7fae',{roughness:.3}),75,-.3,0);box(1,1,200,gMat,69.5,0,0);box(1,1,200,gMat,80.5,0,0);
+// koreografi: pintu bypass, pipa, lapangan, papan, palang
+const GP=new THREE.Vector3(-1,2.4,CZ+1.5),LP=new THREE.Vector3(7,.6,15);
+const bgate=box(1.8,2.2,.35,M('#e8a800',{metalness:.3}),-1,1.1,CZ+1.5);
+box(.3,2.6,.3,M('#59626a'),-2.1,1.3,CZ+1.5);box(.3,2.6,.3,M('#59626a'),.1,1.3,CZ+1.5);
+const pipe=new THREE.Mesh(new THREE.CylinderGeometry(.45,.45,13,10),new THREE.MeshStandardMaterial({color:'#9aa7b0',transparent:true,opacity:.6}));pipe.rotation.x=Math.PI/2;pipe.position.set(-1,.28,4.1);scene.add(pipe);
+box(16,.12,10,M('#5f8f58'),7,.06,15);
+[[7,.3,10,16,.5],[7,.3,20,16,.5]].forEach(([x,y,z,w,h])=>box(w,h,.4,M('#b9b6a8'),x,y,z));
+[[-1,.3,15],[15,.3,15]].forEach(([x,y,z])=>box(.4,.5,10,M('#b9b6a8'),x,y,z));
+const sacW=new THREE.Mesh(new THREE.BoxGeometry(15.4,1,9.4),wMat);sacW.position.set(7,.2,15);sacW.visible=false;scene.add(sacW);
+const bcv=document.createElement('canvas');bcv.width=256;bcv.height=128;const bcx=bcv.getContext('2d'),btex=new THREE.CanvasTexture(bcv);
+const bmat=new THREE.MeshBasicMaterial({map:btex});
+box(.3,4.4,.3,M('#59626a'),-22,2.2,10.2);
+const bpl=new THREE.Mesh(new THREE.PlaneGeometry(6,3),bmat);bpl.position.set(-22,5.6,10.4);scene.add(bpl);
+let boardDrawn='';
+function drawBoard(k){
+ if(boardDrawn===k)return;boardDrawn=k;
+ const T={aman:['#1d7a45','JALAN AMAN',''],awas:['#b87d00','AWAS GENANGAN','siap-siap'],alihkan:['#c3283a','JALAN DITUTUP','ALIHKAN']}[k];
+ bcx.fillStyle=T[0];bcx.fillRect(0,0,256,128);bcx.strokeStyle='#fff';bcx.lineWidth=5;bcx.strokeRect(6,6,244,116);
+ bcx.fillStyle='#fff';bcx.textAlign='center';bcx.font='800 30px Archivo,Arial,sans-serif';bcx.fillText(T[1],128,T[2]?58:76);
+ if(T[2]){bcx.font='800 34px Archivo,Arial,sans-serif';bcx.fillText(T[2],128,100)}
+ btex.needsUpdate=true;
+}
+drawBoard('aman');
+const barrier=new THREE.Group();barrier.position.set(-21,1.2,9.2);scene.add(barrier);
+for(let k=0;k<6;k++){const m=new THREE.Mesh(new THREE.BoxGeometry(.25,.25,1.78),new THREE.MeshStandardMaterial({color:k%2?'#f2f2f2':'#d7263d'}));m.position.z=-.89-k*1.78;barrier.add(m)}
+barrier.rotation.x=Math.PI/2;
+box(.7,1.4,.7,M('#59626a'),-21,.7,9.2);
+// LoRa tower + brain
+box(.5,18,.5,M('#6b737a'),-5,9,-30);const ant=new THREE.Mesh(new THREE.SphereGeometry(.6,12,8),M('#e0e4e6'));ant.position.set(-5,18.4,-30);scene.add(ant);
+const brain=new THREE.Mesh(new THREE.IcosahedronGeometry(3,1),new THREE.MeshBasicMaterial({color:'#2f7dd1',wireframe:true}));brain.position.set(8,27,-22);scene.add(brain);
+const core=new THREE.Mesh(new THREE.SphereGeometry(1.4,16,12),new THREE.MeshBasicMaterial({color:'#2f7dd1',transparent:true,opacity:.35}));core.position.copy(brain.position);scene.add(core);
+// truck + depot
+box(6,3,5,M('#c9c4b5'),-60,1.5,11);
+const truck=new THREE.Group();
+const tb=new THREE.Mesh(new THREE.BoxGeometry(3.2,1.7,1.9),M('#e8a800'));tb.position.set(-.4,1.25,0);truck.add(tb);
+const tcab=new THREE.Mesh(new THREE.BoxGeometry(1.3,1.4,1.9),M('#f3f1ea'));tcab.position.set(1.85,1.1,0);truck.add(tcab);
+const arm=new THREE.Mesh(new THREE.CylinderGeometry(.12,.12,3,8),M('#30353a'));arm.position.set(-.8,2,-1.6);arm.rotation.x=.9;truck.add(arm);
+[[-1.3,.95],[-1.3,-.95],[1.6,.95],[1.6,-.95]].forEach(([x,z])=>{const w=new THREE.Mesh(new THREE.CylinderGeometry(.42,.42,.3,12),M('#1c1f22'));w.rotation.x=Math.PI/2;w.position.set(x,.42,z);truck.add(w)});
+truck.position.set(-58,0,1.2);scene.add(truck);
+// rain
+const RN=1600,rPos=new Float32Array(RN*6);
+for(let i=0;i<RN;i++){const x=-70+Math.random()*160,y=Math.random()*45,z=-40+Math.random()*70;rPos.set([x,y,z,x,y-1.2,z],i*6)}
+const rGeo=new THREE.BufferGeometry();rGeo.setAttribute('position',new THREE.BufferAttribute(rPos,3));
+const rMatL=new THREE.LineBasicMaterial({color:'#dce9f3',transparent:true,opacity:.55});
+const rainL=new THREE.LineSegments(rGeo,rMatL);scene.add(rainL);
+// packets
+const packets=[];
+const pkGeo=new THREE.SphereGeometry(.35,8,6);
+function packet(pts,color,dur){const m=new THREE.Mesh(pkGeo,new THREE.MeshBasicMaterial({color}));scene.add(m);packets.push({m,pts,t:0,dur})}
+function cmd(to){packet([brain.position.clone(),to],'#e8a800',1.4)}
+let pkNode=0,lastPk=-1;
+
+/* ---------- labels ---------- */
+const mkLab=()=>{const d=document.createElement('div');d.className='lab';labels.appendChild(d);return d};
+const L={n:NX.map(mkLab),sac:mkLab(),pond:mkLab(),truck:mkLab(),school:mkLab(),brain:mkLab()};
+const v3=new THREE.Vector3();
+function place(el,pos){v3.copy(pos).project(cam);if(v3.z>1){el.style.display='none';return}el.style.display='';el.style.left=((v3.x+1)/2*view.clientWidth)+'px';el.style.top=((1-v3.y)/2*view.clientHeight)+'px'}
+function status(i){
+ if(S.h[i]>=D-1||S.st[i]>.5||(S.warn&&S.warn.node===i))return'a';
+ if(S.blk&&S.blk.seg===i)return'w';
+ return'';
+}
+
+/* ---------- camera presets ---------- */
+const CAMS={Ringkas:[[18,46,72],[8,0,-2]],Koreografi:[[10,30,46],[-4,0,6]],Sensor:[[-4,9,12],[-4,0,-4]],Kolam:[[78,24,26],[56,0,-3]],Otak:[[8,34,30],[8,14,-14]]};
+let camGo=null;
+$('#cams').innerHTML=Object.keys(CAMS).map(k=>`<button data-c="${k}">${k}</button>`).join('');
+$('#cams').onclick=e=>{const k=e.target.dataset.c;if(!k)return;camGo={p:new THREE.Vector3(...CAMS[k][0]),t:new THREE.Vector3(...CAMS[k][1])}};
+// click sensors
+const ray=new THREE.Raycaster(),mv=new THREE.Vector2();let downAt=null;
+R3.domElement.addEventListener('pointerdown',e=>downAt=[e.clientX,e.clientY]);
+R3.domElement.addEventListener('pointerup',e=>{if(!downAt||Math.hypot(e.clientX-downAt[0],e.clientY-downAt[1])>5)return;const r=R3.domElement.getBoundingClientRect();mv.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(mv,cam);const hit=ray.intersectObjects(heads)[0];if(hit){ui.sel=hit.object.userData.i;renderChips();drawChart()}});
+
+function resize(){const w=view.clientWidth,h=view.clientHeight;R3.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
+const ro=new ResizeObserver(resize);ro.observe(view);resize();
+
+/* ---------- per-frame scene update ---------- */
+const stormSky=new THREE.Color('#56636f'),calmSky=new THREE.Color('#b9c7d2');
+function updScene(dt,frac){
+ const Rn=Math.min(1,S.R/95);
+ sky.copy(calmSky).lerp(stormSky,Rn);scene.background.copy(sky);scene.fog.color.copy(sky);
+ rGeo.setDrawRange(0,Math.floor(RN*2*Math.min(1,S.R/70)));
+ const fall=(30+40*Rn)*dt;
+ for(let i=0;i<RN;i++){const o=i*6;rPos[o+1]-=fall;rPos[o+4]-=fall;if(rPos[o+4]<0){const y=40+Math.random()*5;rPos[o+1]=y;rPos[o+4]=y-1.2}}
+ rGeo.attributes.position.needsUpdate=true;
+ for(let i=0;i<4;i++){
+  wDisp[i]+=(S.h[i]-wDisp[i])*Math.min(1,dt*4);
+  const hh=Math.max(.03,wDisp[i]/D*DEPTH);water[i].scale.y=hh;water[i].position.y=-DEPTH+hh/2;
+  fDisp[i]+=(S.st[i]-fDisp[i])*Math.min(1,dt*3);
+  fMat[i].opacity=Math.min(.75,fDisp[i]/3);floods[i].position.y=.08+Math.min(.6,fDisp[i]/40);
+  const st=status(i);leds[i].material.color.set(st==='a'?(Math.sin(performance.now()/120)>0?'#ff3040':'#5a0d14'):st==='w'?'#e8a800':'#2f7dd1');
+  const top=-DEPTH+hh;beams[i].scale.y=2.6-top;beams[i].position.set(NX[i],(2.6+top)/2,CZ);
+  const ph=(performance.now()/900+i*.25)%1;rings[i].position.set(NX[i],2.6-ph*(2.6-top),CZ);rings[i].scale.setScalar(.6+ph*1.4);rings[i].material.opacity=.8*(1-ph);
+ }
+ const nT=Math.round(S.clog/.72*trash.length);trash.forEach((m,k)=>m.visible=k<nT);
+ for(let k=0;k<PN;k++){
+  const x=pX[k];let s=SEGX.findIndex(([a,b])=>x>=a&&x<b);if(s<0)s=3;
+  let v=S.flow[s]/(wDisp[s]/D+.08)*1.2;if(s===1&&x>-3)v*=1-S.clog*.9;
+  pX[k]=x+v*dt*ui.speed*(ui.playing?1:0);if(pX[k]>47)pX[k]=-45;
+  pPos[k*3]=pX[k];pPos[k*3+1]=-DEPTH+Math.max(.03,wDisp[s]/D*DEPTH)+.04;
+ }
+ pGeo.attributes.position.needsUpdate=true;
+ const ph=Math.max(.05,S.pond*2.7);pondW.scale.y=ph;pondW.position.y=.2+ph/2;
+ gate.position.y+=(((gateOpen(S.pondMode))?3.6:1.3)-gate.position.y)*Math.min(1,dt*3);
+ if(pumpOn(S.pondMode))fan.rotation.y+=dt*8;
+ bgate.position.y+=((S.g.open?3.3:1.1)-bgate.position.y)*Math.min(1,dt*3);
+ pipe.material.color.set(S.g.open?'#2f7dd1':'#9aa7b0');
+ const sh=Math.max(.02,S.g.fill*.9);sacW.visible=S.g.fill>.01;sacW.scale.y=sh;sacW.position.y=.12+sh/2;
+ if(S.g.open&&S.g.fill<1&&S.h[1]>8&&ui.playing&&Math.random()<dt*3)packet([new THREE.Vector3(-1,.9,CZ+1.5),new THREE.Vector3(-1,.9,10.5),LP.clone()],'#59b2ff',1.4);
+ barrier.rotation.x+=((S.road?0:Math.PI/2)-barrier.rotation.x)*Math.min(1,dt*3);
+ drawBoard(S.board);
+ const T=S.truck,tx=T.px+(T.x-T.px)*Math.min(1,frac);truck.position.x=tx;truck.rotation.y=T.s==='back'?Math.PI:0;
+ arm.rotation.x=T.s==='clean'?.9+Math.sin(performance.now()/250)*.25:.2;
+ const on=S.warnSent;bLight.intensity=on?2.5*(.5+.5*Math.sin(performance.now()/150)):0;bcn.material.color.set(on?'#ff3040':'#5a2a2a');
+ const bc=S.warn?'#d7263d':S.blk?'#e8a800':'#2f7dd1';brain.material.color.set(bc);core.material.color.set(bc);
+ brain.rotation.y+=dt*.4;brain.rotation.x+=dt*.15;core.scale.setScalar(1+.15*Math.sin(performance.now()/400));
+ for(let k=packets.length-1;k>=0;k--){const p=packets[k];p.t+=dt/p.dur;const seg=Math.min(p.pts.length-2,Math.floor(p.t*(p.pts.length-1)));const f=p.t*(p.pts.length-1)-seg;if(p.t>=1){scene.remove(p.m);p.m.material.dispose();packets.splice(k,1);continue}p.m.position.lerpVectors(p.pts[seg],p.pts[seg+1],f);p.m.position.y+=Math.sin(f*Math.PI)*2}
+ if(camGo){cam.position.lerp(camGo.p,Math.min(1,dt*2.5));ctl.target.lerp(camGo.t,Math.min(1,dt*2.5));if(cam.position.distanceTo(camGo.p)<.3)camGo=null}
+ // labels
+ NX.forEach((x,i)=>{const el=L.n[i],st=status(i);el.className='lab '+st;place(el,new THREE.Vector3(x,4,CZ))});
+ place(L.sac,new THREE.Vector3(7,3,15));place(L.pond,new THREE.Vector3(55,4.5,-3));place(L.truck,new THREE.Vector3(tx,3.6,1.2));place(L.school,new THREE.Vector3(-10,10,18));place(L.brain,new THREE.Vector3(8,31.5,-22));
+}
+function updLabels(){
+ NX.forEach((x,i)=>{L.n[i].innerHTML=`<b>N${i+1}</b> ${S.meas[i].toFixed(0)} cm`});
+ L.sac.innerHTML=`<b>Area korban</b> ${Math.round(S.g.fill*100)}% · bypass ${S.g.open?'buka':'tutup'}`;L.sac.className='lab '+(S.g.open?'w':'');
+ L.pond.innerHTML=`<b>Kolam</b> ${Math.round(S.pond*100)}%`;
+ L.truck.innerHTML=`<b>Petugas</b> ${{idle:'siaga di depo',go:'menuju lokasi',clean:'membersihkan',back:'kembali'}[S.truck.s]}`;
+ L.school.innerHTML=S.warnSent?'<b>Sekolah</b> sirene aktif':'<b>Sekolah</b>';L.school.className='lab '+(S.warnSent?'a':'');
+ L.brain.innerHTML=`<b>Otak AI</b> ${S.warn?'banjir':S.blk?'sumbatan':'normal'}`;
+}
+
+/* ---------- side UI ---------- */
+const chips=$('#chips');
+function renderChips(){chips.innerHTML=NX.map((x,i)=>`<button class="chip ${status(i)}" data-i="${i}" aria-pressed="${ui.sel===i}"><b>N${i+1} ${S.meas[i].toFixed(0)} cm</b><span>${status(i)==='a'?'banjir':status(i)==='w'?'sumbatan di hilir':'normal'}</span></button>`).join('')}
+chips.onclick=e=>{const b=e.target.closest('.chip');if(!b)return;ui.sel=+b.dataset.i;renderChips();drawChart()};
+const cv=$('#chart'),cx=cv.getContext('2d');
+function drawChart(){
+ const w=cv.clientWidth,h=cv.clientHeight,dpr=Math.min(2,devicePixelRatio);if(!w)return;
+ cv.width=w*dpr;cv.height=h*dpr;cx.setTransform(dpr,0,0,dpr,0,0);cx.clearRect(0,0,w,h);
+ const cs=getComputedStyle(document.body),ink=cs.color,mut=cs.getPropertyValue('--mut'),line=cs.getPropertyValue('--line');
+ const L0=34,R0=8,T0=10,B0=22,W=w-L0-R0,H=h-T0-B0,X=t=>L0+t/DUR*W,Y=v=>T0+H-v/70*H;
+ cx.font='12px Archivo,sans-serif';cx.fillStyle=mut;cx.strokeStyle=line;cx.lineWidth=1;
+ [0,20,40,60].forEach(v=>{cx.beginPath();cx.moveTo(L0,Y(v));cx.lineTo(w-R0,Y(v));cx.stroke();cx.fillText(v,6,Y(v)+4)});
+ [0,120,240,360].forEach(t=>cx.fillText(fmt(t),Math.min(w-40,X(t)-14),h-5));
+ const r=S.hist.r;cx.fillStyle='rgba(47,125,209,.22)';r.forEach((v,t)=>{const bh=v/110*H*.5;cx.fillRect(X(t),T0+H-bh,Math.max(1,W/DUR),bh)});
+ cx.setLineDash([2,4]);cx.strokeStyle=mut;cx.beginPath();cx.moveTo(L0,Y(30));cx.lineTo(w-R0,Y(30));cx.stroke();
+ cx.strokeStyle='#d7263d';cx.beginPath();cx.moveTo(L0,Y(60));cx.lineTo(w-R0,Y(60));cx.stroke();cx.setLineDash([]);
+ cx.fillStyle=mut;cx.fillText('threshold tetap 30',w-R0-110,Y(30)-4);cx.fillStyle='#d7263d';cx.fillText('meluap 60',w-R0-62,Y(60)+13);
+ const m=S.hist.m[ui.sel],e=S.hist.e[ui.sel];
+ if(m.length>1){
+  cx.fillStyle='rgba(184,102,28,.28)';cx.beginPath();m.forEach((v,t)=>t?cx.lineTo(X(t),Y(v)):cx.moveTo(X(t),Y(v)));for(let t=e.length-1;t>=0;t--)cx.lineTo(X(t),Y(e[t]));cx.closePath();cx.fill();
+  cx.setLineDash([5,4]);cx.strokeStyle=mut;cx.lineWidth=1.5;cx.beginPath();e.forEach((v,t)=>t?cx.lineTo(X(t),Y(v)):cx.moveTo(X(t),Y(v)));cx.stroke();cx.setLineDash([]);
+  cx.strokeStyle='#2f7dd1';cx.lineWidth=2;cx.beginPath();m.forEach((v,t)=>t?cx.lineTo(X(t),Y(v)):cx.moveTo(X(t),Y(v)));cx.stroke();
+ }
+ cx.fillStyle=ink;cx.font='600 13px Archivo,sans-serif';cx.fillText(`N${ui.sel+1}  residual ${(S.res[ui.sel]>=0?'+':'')+S.res[ui.sel].toFixed(1)} cm`,L0+6,T0+12);
+}
+new ResizeObserver(drawChart).observe(cv);
+const steps=['Dibuat','Dikirim','Dikerjakan','Selesai'];
+const hiEl=$('#hi');
+function renderHI(){
+ hiEl.innerHTML=segN.map((n,i)=>{const h=S.hi[i],r=S.rul[i],c=h>=80?'var(--water)':h>=60?'var(--wo)':'var(--alarm)';
+  const t=h<=45?'kritis':r!==null?`RUL ${rulTxt(r)}`:h>=80?'sehat':h>=60?'perlu perhatian':'buruk';
+  return `<div class="hi"><span>${n}</span><div class="hb"><i style="width:${h}%;background:${c}"></i></div><span><b>${Math.round(h)}</b> · ${t}</span></div>`}).join('');
+}
+function renderWO(){
+ const el=$('#wos');
+ if(!S.wos.length){el.innerHTML='<p class="empty">Belum ada perintah kerja. Perintah muncul saat AI memprediksi sumbatan atau mendeteksinya.</p>';return}
+ el.innerHTML=S.wos.map(w=>`<div class="wo"><h3><span>${w.id} · ruas N${w.seg+1}–N${w.seg+2}</span><span>${w.kind} · ${w.prio}</span></h3><p>Dibuat ${fmt(w.t)}. ${w.kind==='Prediktif'?`Kesehatan ${Math.round(w.hi)}/100${w.rul!=null?`, sisa umur ${rulTxt(w.rul)}`:''}: dibersihkan sebelum tersumbat parah.`:`Keyakinan AI ${Math.round(w.conf*100)}%. Sudah menghambat aliran, bersihkan sampah dan sedimen.`}</p><div class="steps">${steps.map((s,k)=>`<span class="${k<=w.st?'d':''}">${s}</span>`).join('')}</div></div>`).join('');
+}
+function updUI(){
+ $('#clock').textContent=fmt(S.t);$('#prog').style.width=(S.t/DUR*100)+'%';
+ $('#tIndra').textContent=S.ind;$('#tOtak').textContent=S.otak||'Belum ada analisis.';$('#tAksi').textContent=S.aksi||'Belum ada tindakan.';
+ $('#sIndra').className='st on';$('#sOtak').className='st on'+(S.warn?' hot':S.blk?' warn':'');$('#sAksi').className='st'+(S.aksi?' on':'')+(S.warnSent?' hot':S.truck.s!=='idle'?' warn':'');
+ $('#kConv').textContent=S.conv;$('#kNadi').textContent=S.nadi;$('#kStreet').textContent=S.maxSt.toFixed(1)+' cm';
+ $('#kLead').textContent=S.warn&&S.firstOv===null?'aktif':(S.firstOv!==null&&S.warnSentT!=null&&S.warnSentT<=S.firstOv)?(S.firstOv-S.warnSentT)+' mnt':S.firstOv!==null?'terlambat':'–';
+ $('#pTank').style.height=(S.pond*100)+'%';$('#pTxt').textContent=`Kolam retensi ${Math.round(S.pond*100)}%`;
+ $('#pMode').textContent={normal:'Mode normal: pompa mati, pintu air tertutup',kuras:'Pengosongan dini: pintu air terbuka, pompa menyala',badai:'Mode badai: pintu air tertutup, pompa menyala'}[S.pondMode];
+ const pend=S.wos.find(w=>w.st===0);$('#bDispatch').disabled=ui.auto||!pend||S.truck.s!=='idle';
+ $('#bWarn').disabled=ui.auto||!S.warn||S.warnSent;$('#bPond').disabled=ui.auto;$('#bPond').textContent=S.pondMode==='kuras'?'Hentikan pengosongan':'Kosongkan kolam';
+ $('#sTank').style.height=(S.g.fill*100)+'%';$('#sTxt').textContent=`Lapangan (area korban) ${Math.round(S.g.fill*100)}%`;
+ $('#sMode').textContent=`Pintu bypass ${S.g.open?'terbuka, air dialihkan':'tertutup'}. Palang ${S.road?'turun':'naik'}, papan: ${{aman:'AMAN',awas:'AWAS',alihkan:'ALIHKAN'}[S.board]}.`;
+ $('#bGate').disabled=ui.auto;$('#bGate').textContent=S.g.open?'Tutup pintu bypass':'Buka pintu bypass';
+ renderChips();renderWO();renderHI();drawChart();updLabels();
+}
+
+/* ---------- controls ---------- */
+$('#scen').innerHTML=Object.entries(SC).map(([k,v])=>`<button data-s="${k}" aria-pressed="${k===ui.scen}">${v.name}</button>`).join('');
+$('#scen').onclick=e=>{const k=e.target.dataset.s;if(!k)return;ui.scen=k;[...$('#scen').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===k));start()};
+$('#speed').innerHTML=[1,3,6].map(s=>`<button data-v="${s}" aria-pressed="${s===1}">${s}×</button>`).join('');
+$('#speed').onclick=e=>{const v=+e.target.dataset.v;if(!v)return;ui.speed=v;[...$('#speed').children].forEach(b=>b.setAttribute('aria-pressed',+b.dataset.v===v))};
+function syncPlay(){$('#play').textContent=ui.playing?'Jeda':(S.done?'Selesai':'Jalankan');$('#play').setAttribute('aria-pressed',ui.playing)}
+$('#play').onclick=()=>{if(S.done)return;ui.playing=!ui.playing;syncPlay()};
+$('#auto').onclick=()=>{ui.auto=!ui.auto;$('#auto').setAttribute('aria-pressed',ui.auto);$('#auto').textContent=ui.auto?'Mode otomatis':'Mode manual';log('',ui.auto?'Mode otomatis: sistem bertindak sendiri.':'Mode manual: tindakan menunggu persetujuan operator.');updUI()};
+$('#reset').onclick=start;
+$('#bDispatch').onclick=()=>{dispatch(S.wos.find(w=>w.st===0));updUI()};
+$('#bWarn').onclick=()=>{sendWarn();S.warnSentT=S.t;updUI()};
+$('#bPond').onclick=()=>{setPond(S.pondMode==='kuras'?'normal':'kuras','Perintah operator.');updUI()};
+$('#bGate').onclick=()=>{setGate(S.g.open?0:1,'Perintah operator.');updUI()};
+$('#iRain').oninput=e=>{ui.rain=+e.target.value;$('#vRain').textContent=ui.rain+' mm/jam'};
+$('#iClog').oninput=e=>{ui.clog=+e.target.value;$('#vClog').textContent=ui.clog+'%';S.cleaned=false};
+// record time warning was actually sent (auto)
+
+function start(){
+ fresh();logEl.innerHTML='';phone.innerHTML='<p class="empty">Belum ada notifikasi.</p>';
+ packets.forEach(p=>scene.remove(p.m));packets.length=0;
+ const man=ui.scen==='manual';$('#rRain').hidden=!man;$('#rClog').hidden=!man;
+ ui.playing=true;syncPlay();
+ log('',`Skenario dimulai: ${SC[ui.scen].name}.`);
+ minute();updUI();
+}
+
+/* ---------- loop ---------- */
+let last=performance.now(),acc=0;
+function frame(now){
+ const dt=Math.min(.1,(now-last)/1000);last=now;let ch=false;
+ if(ui.playing&&!S.done){acc+=dt*4*ui.speed;while(acc>=1&&!S.done){const w=S.warnSent;minute();if(!w&&S.warnSent&&S.warnSentT==null)S.warnSentT=S.t;acc-=1;ch=true}}
+ if(ch){updUI();if(S.t!==lastPk){lastPk=S.t;const i=pkNode++%4;packet([heads[i].position.clone(),ant.position.clone(),brain.position.clone()],'#9fd3ff',1.6)}}
+ updScene(dt,acc);ctl.update();R3.render(scene,cam);
+ requestAnimationFrame(frame);
+}
+start();
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>

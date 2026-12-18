@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tegalluar 3D, Tahap 3: air mengalir dan dua mode hujan</title>
+<meta name="claude:search" content="Peta 3D kawasan Tegalluar, Bojongsoang dari data OpenStreetMap: Sungai Ci Keruh, jalan inspeksi, permukiman. Tahap 1 proyek NADI Kota.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#dfe5e8,#12171b);--panel:light-dark(#fffffff0,#1a2127f0);--line:light-dark(#cfd7dc,#2c363e);--ink:light-dark(#14202a,#e4ecf1);--mut:light-dark(#566673,#93a3af)}
+*{box-sizing:border-box;min-width:0}html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,"Segoe UI",sans-serif;overflow:hidden}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+.p{position:fixed;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;backdrop-filter:blur(6px)}
+#info{top:12px;left:12px;max-width:min(340px,calc(100vw - 24px));max-height:calc(100vh - 130px);overflow:auto}.tg{margin:8px 0 2px;font-weight:700;font-size:12px;color:var(--mut)}
+#info h1{font-size:18px;margin:0 0 2px}#info p{margin:0 0 8px;color:var(--mut)}
+label{display:flex;gap:8px;align-items:center;padding:3px 0;cursor:pointer}
+i.sw{width:14px;height:14px;border-radius:3px;display:inline-block;border:1px solid #0003}
+#views{bottom:34px;left:50%;transform:translateX(-50%);display:flex;gap:6px;padding:8px}
+button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);background:transparent;border-radius:8px;padding:8px 12px;min-height:40px}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+button:focus-visible,input:focus-visible{outline:3px solid #2f7dd1;outline-offset:2px}
+#foot{bottom:6px;left:50%;transform:translateX(-50%);padding:3px 10px;font-size:11px;color:var(--mut);white-space:nowrap;max-width:calc(100vw - 16px);overflow:hidden;text-overflow:ellipsis}
+#north{top:12px;right:12px;text-align:center;width:54px;padding:8px 4px;font-weight:700}
+#north b{display:block;font-size:20px;line-height:1}
+.lb{position:fixed;left:0;top:0;pointer-events:none;font-size:12px;font-weight:600;padding:2px 7px;border-radius:6px;background:var(--panel);border:1px solid var(--line);white-space:nowrap;transform:translate(-50%,-120%)}
+#scale{bottom:84px;right:12px;font-size:12px}
+#sim{top:12px;left:50%;transform:translateX(-50%);max-width:min(660px,calc(100vw - 24px));padding:8px 10px}
+#sim .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center}
+#sim .st{margin-top:6px;font-size:12.5px;color:var(--mut);gap:4px 16px}
+#sim .sp{display:flex;gap:4px}#sim button{padding:6px 10px;min-height:36px}
+@media (max-width:900px){#sim{top:auto;bottom:92px}#info{max-height:38vh}}
+@media (max-width:560px){#views{flex-wrap:wrap;justify-content:center;width:calc(100vw - 16px)}#scale{display:none}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<canvas id="c" aria-label="Peta 3D kawasan Tegalluar"></canvas>
+<div class="p" id="info">
+ <h1>Tegalluar, Bojongsoang</h1>
+ <p>Tahap 3: pilih mode hujan di bagian atas. Ini kondisi dasar tanpa NADI, untuk melihat masalahnya dulu. Aksi NADI menyusul di tahap 4.</p>
+ <label><input type="checkbox" data-l="sungai" checked><i class="sw" style="background:#4f8fb0"></i>Sungai dan anak sungai</label>
+ <label><input type="checkbox" data-l="jalan" checked><i class="sw" style="background:#6b6f73"></i>Jalan inspeksi dan jalan lingkungan</label>
+ <label><input type="checkbox" data-l="bangunan" checked><i class="sw" style="background:#c98b6b"></i>Bangunan (<span id="nb"></span>)</label>
+ <label><input type="checkbox" data-l="sawah" checked><i class="sw" style="background:#b9c98a"></i>Lahan sawah</label>
+ <div class="tg">Asumsi</div>
+ <label><input type="checkbox" data-l="saluran" checked><i class="sw" style="background:#3a3f44"></i>Saluran drainase tepi jalan</label>
+ <label><input type="checkbox" data-l="sensor" checked><i class="sw" style="background:#2fa84f"></i>Sensor S1–S4 dan titik rawan sumbat</label>
+ <div class="tg">Tambahan konsep NADI</div>
+ <label><input type="checkbox" data-l="konsep" checked><i class="sw" style="background:#e08a1e"></i>Kolam, lapangan bypass, pipa, papan jalan, pos petugas</label>
+</div>
+<div class="p" id="sim">
+ <div class="row"><button id="mB" data-m="biasa" aria-pressed="false">Hujan biasa</button><button id="mD" data-m="deras" aria-pressed="false">Hujan deras</button>
+ <button id="pp" disabled>Jeda</button><button id="rs" disabled>Ulang</button>
+ <span class="sp"><button data-sp="4" aria-pressed="true">1×</button><button data-sp="12" aria-pressed="false">3×</button><button data-sp="24" aria-pressed="false">6×</button></span></div>
+ <div class="row st"><span id="tm">Pilih mode untuk memulai</span><span id="rn"></span><span id="fl"></span></div>
+</div>
+<div class="p" id="north"><b>↑</b>U</div>
+<div class="p" id="views" role="group" aria-label="Sudut pandang">
+ <button data-v="atas" aria-pressed="false">Dari atas</button>
+ <button data-v="miring" aria-pressed="true">Miring</button>
+ <button data-v="sungai" aria-pressed="false">Menyusuri sungai</button>
+ <button data-v="rumah" aria-pressed="false">Permukiman</button>
+ <button data-v="sumbat" aria-pressed="false">Titik sumbatan</button>
+ <button data-v="konsep" aria-pressed="false">Kolam dan lapangan</button>
+</div>
+<div class="p" id="scale">Garis bantu: setiap 100 m</div>
+<div class="p" id="foot">Peta © kontributor OpenStreetMap (ODbL). Saluran, sensor, dan posisi komponen adalah asumsi dan tambahan konsep; beberapa bangunan digeser sedikit agar tidak mepet jalan, bukan kondisi nyata. Sungai 24 m diukur kasar dari citra.</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+const D=__DATA__;
+const H=250,dark=matchMedia('(prefers-color-scheme: dark)').matches;
+const R=new THREE.WebGLRenderer({canvas:document.getElementById('c'),antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));
+const sc=new THREE.Scene();sc.background=new THREE.Color(dark?'#12171b':'#dfe5e8');
+const cam=new THREE.PerspectiveCamera(45,1,1,3000);
+sc.add(new THREE.HemisphereLight('#ffffff','#6f757a',.55));
+const sun=new THREE.DirectionalLight('#fff4e0',.55);sun.position.set(-200,300,150);sc.add(sun);
+const M=(c,o={})=>new THREE.MeshLambertMaterial(Object.assign({color:c},o));
+// dasar (diorama)
+const base=new THREE.Mesh(new THREE.BoxGeometry(2*H,8,2*H),M('#8b7d68'));base.position.y=-4.02;sc.add(base);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(2*H,2*H),M('#a99d7c'));ground.rotation.x=-Math.PI/2;sc.add(ground);
+// garis bantu 100 m
+{const pts=[];for(const v of [-H,-150,-50,50,150,H].filter(v=>Math.abs(v)<H+1)){}
+ const g=[];for(const v of [-150,-50,50,150]){g.push(-H,.05,v,H,.05,v,v,.05,-H,v,.05,H)}
+ const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(g,3));
+ sc.add(new THREE.LineSegments(geo,new THREE.LineBasicMaterial({color:'#000',transparent:true,opacity:.12})));}
+const G={sawah:new THREE.Group(),sungai:new THREE.Group(),jalan:new THREE.Group(),bangunan:new THREE.Group(),saluran:new THREE.Group(),sensor:new THREE.Group(),konsep:new THREE.Group()};
+Object.values(G).forEach(g=>sc.add(g));
+// sawah
+for(const poly of D.farm){const s=new THREE.Shape(poly.map(p=>new THREE.Vector2(p[0],-p[1])));
+ const m=new THREE.Mesh(new THREE.ShapeGeometry(s),M('#93a766'));m.rotation.x=-Math.PI/2;m.position.y=.04;G.sawah.add(m);}
+// pita polyline
+function ribbon(pts,w,y,mat,grp){const n=pts.length,pos=[],idx=[];
+ for(let i=0;i<n;i++){let dx=0,dz=0;
+  if(i>0){dx+=pts[i][0]-pts[i-1][0];dz+=pts[i][1]-pts[i-1][1]}
+  if(i<n-1){dx+=pts[i+1][0]-pts[i][0];dz+=pts[i+1][1]-pts[i][1]}
+  const L=Math.hypot(dx,dz)||1;let nx=-dz/L,nz=dx/L;
+  pos.push(pts[i][0]+nx*w/2,y,pts[i][1]+nz*w/2,pts[i][0]-nx*w/2,y,pts[i][1]-nz*w/2);
+  if(i<n-1){const a=2*i;idx.push(a,a+1,a+2,a+1,a+3,a+2)}}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();
+ const m=new THREE.Mesh(g,mat);m.material.side=THREE.DoubleSide;grp.add(m);}
+const mWater=M('#3b7ea3'),mStream=M('#4f93b3'),mRoad=M('#55595d'),mLiv=M('#767a7e');
+for(const w of D.water)ribbon(w.p,w.k==='river'?24:2.5,.12,w.k==='river'?mWater:mStream,G.sungai);
+for(const r of D.roads)ribbon(r.p,r.k==='unclassified'?5:3,.2+(r.br?.15:0),r.k==='unclassified'?mRoad:mLiv,G.jalan);
+// bangunan
+const cols=['#c98b6b','#b97a5f','#d3a07e','#a9806a','#c4a08a'];let ci=0;
+for(const b of D.bld){const s=new THREE.Shape(b.map(p=>new THREE.Vector2(p[0],-p[1])));
+ const geo=new THREE.ExtrudeGeometry(s,{depth:3.5,bevelEnabled:false});
+ const m=new THREE.Mesh(geo,M(cols[ci++%cols.length]));m.rotation.x=-Math.PI/2;m.position.y=.05;G.bangunan.add(m);}
+document.getElementById('nb').textContent=D.bld.length+' bangunan';
+
+// ===== Tahap 2: saluran, sensor, komponen NADI =====
+const X=__X__;
+const mConc=M('#aeb2b5'),mDark=M('#2e3235'),mWat=M('#5d4b36');
+// saluran drainase tepi jalan: bibir beton + alur gelap
+
+// gorong-gorong di S2: kotak beton menyeberang jalan ke saluran penghubung
+{const [a,b]=X.cul;const L=Math.hypot(b[0]-a[0],b[1]-a[1]);
+ const bx=new THREE.Mesh(new THREE.BoxGeometry(2.6,1.6,L),mConc);bx.position.set((a[0]+b[0])/2,.8,(a[1]+b[1])/2);bx.rotation.y=Math.atan2(b[0]-a[0],b[1]-a[1]);G.saluran.add(bx);
+ const hole=new THREE.Mesh(new THREE.BoxGeometry(1.8,1,.5),mDark);hole.position.set(a[0],.85,a[1]);hole.rotation.y=bx.rotation.y;hole.translateZ(-L/2+.1);G.saluran.add(hole);}
+// ===== Tahap 3: palung, air, banjir, sampah, aliran, hujan =====
+// Model hidrolik sederhana (asumsi, bukan kalibrasi lapangan). Satuan: cm, L/s, menit.
+const bump=(t,c,w,a)=>a*Math.exp(-Math.pow((t-c)/w,2));
+const MODES={
+ biasa:{name:'Hujan biasa',dur:240,
+   rain:t=>3+bump(t,110,38,22),               // puncak ~25 mm/jam
+   c2:t=>Math.min(.5,.02+Math.max(0,t-30)/90*.48), c3:t=>.02},
+ deras:{name:'Hujan deras',dur:240,
+   rain:t=>4+bump(t,125,30,56),               // puncak ~60 mm/jam
+   c2:t=>Math.min(.85,.02+Math.max(0,t-35)/70*.83), c3:t=>Math.min(.85,.02+Math.max(0,t-60)/60*.83)}
+};
+const P={D:[90,90,90,105],a:[4.8,6,7.2,0],C:[700,1000,1300,1500],drop:[0,15,30,45],
+ A0:[900,900,900,1400],Aspill:[15000,15000,15000,22000],Ks:[5,5,5,5],pw:2};
+function fresh(mode){return {mode,t:0,h:[8,8,8,12],mx:[0,0,0,0],flood:[0,0,0,0],c2:0,c3:0,R:0,Q:[0,0,0,0],spill:[0,0,0,0]}}
+function step(S,dt){ // dt menit
+ const M=MODES[S.mode],n=5,d=dt/n;
+ for(let k=0;k<n;k++){
+  const t=S.t+k*d,R=Math.max(0,M.rain(t)),c2=M.c2(t),c3=M.c3(t);
+  S.R=R;S.c2=c2;S.c3=c3;
+  const rv=Math.min(1,R/60)*.9,rf=1-.45*rv;
+  const h=S.h,q=[0,0,0,0],out=[0,0,0,0];
+  const cl=[0,0,1-0,1];                               // pengali sumbatan pada keluaran node
+  const eff=[1,1,Math.pow(1-c2,P.pw),Math.pow(1-c3,P.pw)*rf];
+  for(let i=0;i<4;i++){
+    const free=P.C[i]*eff[i]*Math.pow(Math.max(0,Math.min(h[i],P.D[i]*1.6))/P.D[i],1.5);
+    let sub=1;
+    if(i<3){const r=Math.max(0,(h[i+1]-(P.drop[i+1]-P.drop[i])))/Math.max(1,h[i]);sub=Math.sqrt(Math.max(.03,1-r*r))}
+    out[i]=free*sub;
+  }
+  for(let i=0;i<4;i++){
+    const inflow=P.a[i]*R+(i>0?out[i-1]:0);
+    const sp=h[i]>P.D[i]?P.Ks[i]*Math.pow(h[i]-P.D[i],1.5):0;
+    S.spill[i]=sp;S.Q[i]=out[i];
+    const A=h[i]<=P.D[i]?P.A0[i]:P.Aspill[i];
+    h[i]=Math.max(2,h[i]+60*d*(inflow-out[i]-sp)/A);
+    S.flood[i]=Math.max(0,h[i]-P.D[i]);S.mx[i]=Math.max(S.mx[i],S.flood[i]);
+  }
+ }
+ S.t+=dt;
+}
+
+
+const SEGN=[0,0,0,1,1,1,2];
+const segs=[];
+{const mW=M('#a9adb0');
+ for(let i=0;i<X.d1.length-1;i++){const a=X.d1[i],b=X.d1[i+1],dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz),th=Math.atan2(dx,dz),r=[dz/L,-dx/L],c=[(a[0]+b[0])/2,(a[1]+b[1])/2];
+  const g=new THREE.Group();g.position.set(c[0],0,c[1]);g.rotation.y=th;
+  for(const sg of [-1,1]){const w=new THREE.Mesh(new THREE.BoxGeometry(.4,1.1,L+.3),mW);w.position.set(sg*.95,.55,0);g.add(w);}
+  const bed=new THREE.Mesh(new THREE.BoxGeometry(1.5,.1,L+.3),mDark);bed.position.y=.06;g.add(bed);
+  const wt=new THREE.Mesh(new THREE.BoxGeometry(1.5,1,L),new THREE.MeshLambertMaterial({color:'#7a6a4f'}));wt.position.y=.1;g.add(wt);
+  const fl=new THREE.Mesh(new THREE.BoxGeometry(1,1,L),new THREE.MeshLambertMaterial({color:'#8a6a3e',transparent:true,opacity:.88}));fl.visible=false;g.add(fl);
+  G.saluran.add(g);segs.push({g,wt,fl,L,node:SEGN[i]});}}
+// sampah penyumbat
+function trash(c,dir,n,across,along){const grp=new THREE.Group();const cols=['#6b4f2a','#3a5a2a','#c9c9c0','#9a3a2a','#2d3a4a','#8a7a4a'];const arr=[];
+ for(let i=0;i<n;i++){const m=new THREE.Mesh(new THREE.BoxGeometry(.4+Math.random()*.8,.25+Math.random()*.4,.4+Math.random()*.8),M(cols[i%cols.length]));
+  const ax=(Math.random()-.5)*2*across,al=(Math.random()-.5)*2*along;
+  m.position.set(c[0]+Math.cos(dir)*al+Math.sin(dir)*ax,.3+Math.random()*.5,c[1]-Math.sin(dir)*al+Math.cos(dir)*ax);m.rotation.y=Math.random()*3;m.visible=false;grp.add(m);arr.push(m)}
+ G.sensor.add(grp);return arr}
+const TR2=trash(X.cul[0],0,46,.75,3.4),TR3=trash([-90,71.4],0,46,1.1,3.2);
+// air gorong-gorong/outfall tidak digambar; level lewat sensor
+
+// sensor (tiang, kotak, panel surya, LED hijau) dan cincin titik rawan
+const ledMat=new THREE.MeshBasicMaterial({color:'#2fd45f'});
+const LED={};
+function sensor(p,id){const g=new THREE.Group();g.position.set(p[0],0,p[1]);
+ const pole=new THREE.Mesh(new THREE.CylinderGeometry(.18,.22,5.5,8),M('#6b7176'));pole.position.y=2.75;g.add(pole);
+ const hd=new THREE.Mesh(new THREE.BoxGeometry(1.3,.9,1.3),M('#e9edf0'));hd.position.y=5.7;g.add(hd);
+ const pv=new THREE.Mesh(new THREE.BoxGeometry(2.2,.12,1.5),M('#23344f'));pv.position.set(0,6.4,0);pv.rotation.z=.25;g.add(pv);
+ const lm=new THREE.MeshBasicMaterial({color:'#2fd45f'});LED[id]=lm;const led=new THREE.Mesh(new THREE.SphereGeometry(.34,10,8),lm);led.position.set(0,5.7,.75);g.add(led);
+ const beam=new THREE.Mesh(new THREE.CylinderGeometry(.05,.05,5,6),new THREE.MeshBasicMaterial({color:'#9fd3ff',transparent:true,opacity:.45}));beam.position.y=2.8;g.add(beam);
+ G.sensor.add(g);}
+for(const k in X.S)sensor(X.S[k],k);
+for(const k of ['S2','S3']){const r=new THREE.Mesh(new THREE.TorusGeometry(5,.3,6,28),new THREE.MeshBasicMaterial({color:'#f0a020'}));r.rotation.x=Math.PI/2;r.position.set(X.S[k][0],.5,X.S[k][1]);G.sensor.add(r);}
+// lapangan bypass (area korban) dengan marka
+{const [x0,z0,x1,z1]=X.lap,w=x1-x0,h=z1-z0,cx=(x0+x1)/2,cz=(z0+z1)/2;
+ const f=new THREE.Mesh(new THREE.PlaneGeometry(w,h),M('#5f9a4a'));f.rotation.x=-Math.PI/2;f.position.set(cx,.1,cz);G.konsep.add(f);
+ const ln=[];const a=[x0+2,cz-h/2+2,x1-2,cz+h/2-2];
+ const P=(x,z)=>[x,.14,z];[[a[0],a[1],a[2],a[1]],[a[2],a[1],a[2],a[3]],[a[2],a[3],a[0],a[3]],[a[0],a[3],a[0],a[1]],[cx,a[1],cx,a[3]]].forEach(q=>ln.push(...P(q[0],q[1]),...P(q[2],q[3])));
+ for(let i=0;i<24;i++){const t=i/24*Math.PI*2,t2=(i+1)/24*Math.PI*2;ln.push(...P(cx+7*Math.cos(t),cz+7*Math.sin(t)),...P(cx+7*Math.cos(t2),cz+7*Math.sin(t2)))}
+ const gg=new THREE.BufferGeometry();gg.setAttribute('position',new THREE.Float32BufferAttribute(ln,3));G.konsep.add(new THREE.LineSegments(gg,new THREE.LineBasicMaterial({color:'#ffffff'})));}
+// kolam retensi: tanggul pasir + air
+{const [x0,z0,x1,z1]=X.kolam,w=x1-x0,h=z1-z0,cx=(x0+x1)/2,cz=(z0+z1)/2;
+ const mB=M('#b79f73');for(const [bw,bh,px,pz] of [[w,2,cx,z0],[w,2,cx,z1],[2,h,x0,cz],[2,h,x1,cz]]){const m=new THREE.Mesh(new THREE.BoxGeometry(bw,1.2,bh),mB);m.position.set(px,.6,pz);G.konsep.add(m);}
+ const wt=new THREE.Mesh(new THREE.PlaneGeometry(w-2,h-2),M('#3d6f8f'));wt.rotation.x=-Math.PI/2;wt.position.set(cx,.35,cz);G.konsep.add(wt);}
+// pipa bypass dan pipa kolam (putus-putus)
+function dashed(pts,y,col){const mm=M(col);for(let i=0;i<pts.length-1;i++){const a=pts[i],b=pts[i+1],L=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(1,Math.round(L/4));
+  for(let k=0;k<n;k++){const t=(k+.5)/n,m=new THREE.Mesh(new THREE.BoxGeometry(.9,.5,L/n*.62),mm);m.position.set(a[0]+(b[0]-a[0])*t,y,a[1]+(b[1]-a[1])*t);m.rotation.y=Math.atan2(b[0]-a[0],b[1]-a[1]);G.konsep.add(m);}}}
+dashed(X.pipa_bypass,.45,'#e08a1e');dashed(X.pipa_kolam,.45,'#e08a1e');
+// papan jalan elektronik
+{const g=new THREE.Group();g.position.set(X.papan[0],0,X.papan[1]);
+ const p=new THREE.Mesh(new THREE.CylinderGeometry(.18,.2,4.6,8),M('#6b7176'));p.position.y=2.3;g.add(p);
+ const cv=document.createElement('canvas');cv.width=256;cv.height=128;const c=cv.getContext('2d');c.fillStyle='#0f5a2c';c.fillRect(0,0,256,128);c.fillStyle='#e8fff0';c.font='bold 34px sans-serif';c.textAlign='center';c.fillText('JALAN',128,56);c.fillText('AMAN',128,98);
+ const bd=new THREE.Mesh(new THREE.BoxGeometry(5,2.5,.3),[M('#333'),M('#333'),M('#333'),M('#333'),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(cv)}),M('#333')]);bd.position.set(0,5,0);bd.rotation.y=.9;g.add(bd);G.konsep.add(g);}
+// pos petugas: bangunan kecil dan dua petugas
+{const g=new THREE.Group();g.position.set(X.pos[0],0,X.pos[1]);
+ const sh=new THREE.Mesh(new THREE.BoxGeometry(5,2.8,3.6),M('#5b7a99'));sh.position.y=1.4;g.add(sh);
+ const rf=new THREE.Mesh(new THREE.BoxGeometry(5.6,.3,4.2),M('#3d4f63'));rf.position.y=2.95;g.add(rf);
+ for(const dx of [4,5.6]){const b=new THREE.Mesh(new THREE.CylinderGeometry(.35,.4,1.5,8),M('#f08a1c'));b.position.set(dx,.8,1.5);g.add(b);
+  const h=new THREE.Mesh(new THREE.SphereGeometry(.34,10,8),M('#e0b090'));h.position.set(dx,1.9,1.5);g.add(h);}
+ G.konsep.add(g);}
+
+// bingkai
+{const e=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(2*H,8,2*H)),new THREE.LineBasicMaterial({color:'#222'}));e.position.y=-4;sc.add(e);}
+// label
+const LB0=[
+ {t:'Sungai Ci Keruh',p:[140,.5,-200]},{t:'Jalan Inspeksi Cikeruh',p:[-150,.5,140]},
+ {t:'Permukiman tepi sungai',p:[-30,8,60]},{t:'Sawah dan lahan terbuka',p:[-205,.5,-60]},{t:'Saluran penghubung (anak sungai OSM)',p:[-45,.5,100]}];
+const LB=LB0.concat([{t:'S1 hulu: Aman',id:'S1',p:[X.S.S1[0],8,X.S.S1[1]],s:1},{t:'S2 gorong-gorong: Aman',id:'S2',p:[X.S.S2[0],8.5,X.S.S2[1]],s:1},{t:'S3 saluran penghubung: Aman',id:'S3',p:[X.S.S3[0],8.5,X.S.S3[1]],s:1},{t:'S4 badan jalan: Aman',id:'S4',p:[X.S.S4[0],8.5,X.S.S4[1]],s:1},
+ {t:'Kolam retensi (konsep)',p:[(X.kolam[0]+X.kolam[2])/2,5,(X.kolam[1]+X.kolam[3])/2],s:2},{t:'Lapangan bypass (konsep)',p:[(X.lap[0]+X.lap[2])/2,5,(X.lap[1]+X.lap[3])/2],s:2},{t:'Papan jalan (konsep)',p:[X.papan[0],8,X.papan[1]],s:2},{t:'Pos petugas (konsep)',p:[X.pos[0],6,X.pos[1]],s:2}]);
+const lbEls=LB.map(l=>{const d=document.createElement('div');d.className='lb';d.textContent=l.t;if(l.s===1)d.style.borderColor='#2fa84f';if(l.s===2)d.style.borderColor='#e08a1e';document.body.appendChild(d);return d});
+const ctl=new THREE.OrbitControls(cam,R.domElement);ctl.enableDamping=true;ctl.maxPolarAngle=1.5;ctl.minDistance=40;ctl.maxDistance=900;
+const V={atas:{p:[0,620,1],t:[0,0,0]},miring:{p:[-20,360,470],t:[0,0,0]},sungai:{p:[-70,18,150],t:[30,0,-60]},rumah:{p:[40,38,175],t:[-50,0,50]},sumbat:{p:[-20,38,125],t:[-82,0,60]},konsep:{p:[-70,80,30],t:[40,0,-55]}};
+let tw=null;
+function go(n){const v=V[n];window.__v=n;tw={f:cam.position.clone(),ft:ctl.target.clone(),t:new THREE.Vector3(...v.p).sub(new THREE.Vector3(...v.t)).multiplyScalar(window.GS?window.GS.t:1).add(new THREE.Vector3(...v.t)),tt:new THREE.Vector3(...v.t),k:0};
+ document.querySelectorAll('#views button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===n));}
+document.querySelectorAll('#views button').forEach(b=>b.onclick=()=>go(b.dataset.v));
+document.querySelectorAll('[data-l]').forEach(c=>c.onchange=()=>{G[c.dataset.l].visible=c.checked});
+{const v=V.miring;cam.position.set(...v.p);ctl.target.set(...v.t);}
+function size(){const w=innerWidth,h=innerHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}addEventListener('resize',size);size();
+const rm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const vv=new THREE.Vector3();
+function loop(){requestAnimationFrame(loop);tick();
+ if(tw){tw.k=rm?1:Math.min(1,tw.k+.03);const e=tw.k*tw.k*(3-2*tw.k);
+  cam.position.lerpVectors(tw.f,tw.t,e);ctl.target.lerpVectors(tw.ft,tw.tt,e);if(tw.k>=1)tw=null}
+ ctl.update();R.render(sc,cam);
+ LB.forEach((l,i)=>{vv.set(...l.p).project(cam);const el=lbEls[i];const on=vv.z<1&&Math.abs(vv.x)<1&&Math.abs(vv.y)<1&&(l.s===1?G.sensor.visible:l.s===2?G.konsep.visible:true);
+  el.style.display=on?'block':'none';if(on)el.style.left=((vv.x+1)/2*innerWidth)+'px',el.style.top=((1-vv.y)/2*innerHeight)+'px'});}
+
+// aliran: penanda yang bergerak sepanjang saluran lalu muara
+const PATH=X.d1.concat([[-75.5,68],[-76,72],[-101,69.5],[-112.8,67.7]]);
+const PN=[];{let c=0;for(let i=0;i<PATH.length-1;i++){const L=Math.hypot(PATH[i+1][0]-PATH[i][0],PATH[i+1][1]-PATH[i][1]);PN.push({a:PATH[i],b:PATH[i+1],L,s:c});c+=L}PN.total=c}
+const fm=new THREE.MeshBasicMaterial({color:'#e8dcc0',transparent:true,opacity:.75});
+const FL=[];for(let i=0;i<46;i++){const m=new THREE.Mesh(new THREE.BoxGeometry(.5,.12,1.2),fm);m.userData.u=i/46*PN.total;sc.add(m);FL.push(m)}
+const RIV=D.water.filter(w=>w.k==='river').sort((a,b)=>a.p[0][1]-b.p[0][1]).reduce((o,w)=>o.concat(w.p),[]);
+const RN=[];{let c=0;for(let i=0;i<RIV.length-1;i++){const L=Math.hypot(RIV[i+1][0]-RIV[i][0],RIV[i+1][1]-RIV[i][1]);RN.push({a:RIV[i],b:RIV[i+1],L,s:c});c+=L}RN.total=c}
+const rm2=new THREE.MeshBasicMaterial({color:'#d9e6ee',transparent:true,opacity:.5});
+const RF=[];for(let i=0;i<40;i++){const m=new THREE.Mesh(new THREE.BoxGeometry(.8,.1,2.5),rm2);m.userData.u=i/40*RN.total;sc.add(m);RF.push(m)}
+function onPath(P,u){u=((u%P.total)+P.total)%P.total;let k=0;while(k<P.length-1&&P[k+1].s<=u)k++;const q=P[k],t=(u-q.s)/q.L;return [q.a[0]+(q.b[0]-q.a[0])*t,q.a[1]+(q.b[1]-q.a[1])*t,Math.atan2(q.b[0]-q.a[0],q.b[1]-q.a[1]),k]}
+// hujan
+const NR=2600,rp=new Float32Array(NR*3);for(let i=0;i<NR;i++){rp[i*3]=(Math.random()-.5)*2*H;rp[i*3+1]=Math.random()*120;rp[i*3+2]=(Math.random()-.5)*2*H}
+const rg=new THREE.BufferGeometry();rg.setAttribute('position',new THREE.BufferAttribute(rp,3));
+const rain=new THREE.Points(rg,new THREE.PointsMaterial({color:'#bcd6ea',size:.9,transparent:true,opacity:.75}));rain.frustumCulled=false;sc.add(rain);
+// status sensor
+const NODEOF={S1:0,S2:2,S3:3,S4:1},SNAME={S1:'S1 hulu',S2:'S2 gorong-gorong',S3:'S3 saluran penghubung',S4:'S4 badan jalan'};
+const STAT=[['Aman','#2fd45f'],['Waspada','#f0d020'],['Siaga','#f08a1c'],['Awas','#e02a2a']];
+function lvl(f){return f>1?3:f>.8?2:f>.5?1:0}
+let S=fresh('biasa'),cur=null,playing=false,speed=4,acc=0,tcol=new THREE.Color('#dfe5e8'),skyN=new THREE.Color(dark?'#12171b':'#dfe5e8'),skyR=new THREE.Color(dark?'#2b343b':'#9aa5ad');
+function applyState(){
+ const f=S.h.map((h,i)=>h/P.D[i]);
+ segs.forEach(sg=>{const i=sg.node,v=Math.min(1.05,Math.max(.04,f[i]));sg.wt.scale.y=v;sg.wt.position.y=.1+v/2;
+  const fd=S.flood[i];sg.fl.visible=fd>.3;if(fd>.3){const w=3.4+Math.min(1,fd/30)*10,th=.05+Math.min(fd,40)/40*.7;sg.fl.scale.set(w,th,1);sg.fl.position.y=.35+th/2;sg.fl.material.opacity=.7+Math.min(.25,fd/60)}
+  sg.wt.material.color.set(f[i]>1?'#7e5f38':'#7a6a4f');});
+ TR2.forEach((m,i)=>m.visible=i<TR2.length*Math.min(1,S.c2/.85));TR3.forEach((m,i)=>m.visible=i<TR3.length*Math.min(1,(cur==='deras'?S.c3:0)/.85));
+ let worst=0;
+ for(const k in NODEOF){const l=lvl(f[NODEOF[k]]);LED[k].color.set(STAT[l][1]);const el=lbEls.find((e,i)=>LB[i].id===k);if(el){el.textContent=SNAME[k]+': '+STAT[l][0];el.style.borderColor=STAT[l][1]}}
+ const mx=Math.max(S.flood[0],S.flood[1],S.flood[2]);
+ document.getElementById('tm').textContent=cur?('Menit '+Math.min(S.t,MODES[cur].dur)+' dari '+MODES[cur].dur+(S.t>=MODES[cur].dur?' (selesai)':'')):'Pilih mode untuk memulai';
+ document.getElementById('rn').textContent=cur?('Hujan '+S.R.toFixed(0)+' mm/jam'):'';
+ document.getElementById('fl').textContent=cur?('Genangan tertinggi '+Math.max(S.mx[0],S.mx[1],S.mx[2]).toFixed(0)+' cm (sekarang '+mx.toFixed(0)+' cm)'):'';
+ sc.background.copy(skyN).lerp(skyR,Math.min(1,S.R/40));
+ rain.visible=S.R>.8;rg.setDrawRange(0,Math.round(NR*Math.min(1,S.R/50)));
+}
+function start(m){cur=m;S=fresh(m);playing=true;acc=0;document.getElementById('pp').disabled=false;document.getElementById('rs').disabled=false;document.getElementById('pp').textContent='Jeda';
+ document.querySelectorAll('#sim [data-m]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===m));applyState()}
+document.querySelectorAll('#sim [data-m]').forEach(b=>b.onclick=()=>start(b.dataset.m));
+document.getElementById('pp').onclick=()=>{playing=!playing;document.getElementById('pp').textContent=playing?'Jeda':'Lanjut'};
+document.getElementById('rs').onclick=()=>{if(cur)start(cur)};
+document.querySelectorAll('#sim [data-sp]').forEach(b=>b.onclick=()=>{speed=+b.dataset.sp;document.querySelectorAll('#sim [data-sp]').forEach(x=>x.setAttribute('aria-pressed',x===b))});
+let last=performance.now();
+function tick(){const now=performance.now(),dt=Math.min(.1,(now-last)/1000);last=now;
+ if(cur&&playing&&S.t<MODES[cur].dur){acc+=dt*speed;while(acc>=1&&S.t<MODES[cur].dur){step(S,1);acc-=1}applyState()}
+ const run=cur&&S.t<MODES[cur].dur;const q=S.Q.map(x=>x/P.C[0]);
+ FL.forEach(m=>{const u0=m.userData.u,p=onPath(PN,u0);const node=p[3]<7?SEGN[Math.min(p[3],6)]:p[3]<8?2:3;
+  const v=cur?(1.2+9*Math.min(1,S.Q[node]/900)):1.2;if(playing||!cur)m.userData.u=(u0+v*dt*Math.max(1,speed/4)+PN.total)%PN.total;
+  const w=segs[Math.min(p[3],6)];const y=p[3]<7&&w?.15+Math.min(1.05,Math.max(.04,S.h[node]/P.D[node]))+.04:.25;m.position.set(p[0],y,p[1]);m.rotation.y=p[2]});
+ RF.forEach(m=>{m.userData.u=(m.userData.u+(cur&&S.R>10?6:3.5)*dt*Math.max(1,speed/4)+RN.total)%RN.total;const p=onPath(RN,m.userData.u);m.position.set(p[0]+Math.cos(p[2])*3*Math.sin(m.userData.u),.28,p[1]-Math.sin(p[2])*3*Math.sin(m.userData.u));m.rotation.y=p[2]});
+ if(rain.visible){const pa=rg.attributes.position,v=pa.array;for(let i=0;i<NR;i++){v[i*3+1]-=70*dt;if(v[i*3+1]<0)v[i*3+1]+=120}pa.needsUpdate=true}
+}
+applyState();loop();
+</script></body></html>

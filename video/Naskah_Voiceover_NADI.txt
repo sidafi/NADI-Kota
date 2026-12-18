@@ -1,0 +1,11 @@
+NASKAH VOICE-OVER VIDEO NADI KOTA (±53 detik)
+Rekam sendiri atau pakai fitur suara AI (CapCut, ElevenLabs, dll). Kecepatan bicara santai, jeda singkat di tiap titik.
+
+0:00  Banjir Bandung bukan cuma soal hujan. Penyebabnya sering sepele, dan nyaris tak terpantau.
+0:05  Masalahnya sepele: sampah di selokan. Dibersihkan setelah banjir, bukan sebelum.
+0:12  Sistem alarm lama memakai batas tetap. Hujan deras, alarm bunyi, padahal saluran sehat. Hujan ringan tapi saluran buntu, malah senyap.
+0:17  Di uji coba Inggris, alarm aturan biasa mencapai 4.500. Sistem AI memangkasnya jadi 138, dan 124 di antaranya benar-benar sumbatan atau sensor rusak.
+0:20  Alarm lama bertanya: apakah air sudah tinggi? NADI bertanya: wajar nggak air setinggi ini untuk hujan sebesar ini? Selisihnya itulah tanda sumbatan.
+0:30  Cara kerjanya: Indra, empat sensor ultrasonik mengukur level air dan membaca prakiraan hujan. Otak, AI membandingkan level terukur dengan yang wajar dan menunjuk ruas yang tersumbat. Tindakan, peringatan ke warga, perintah kerja ke petugas, dan kolam retensi dikosongkan lebih dulu.
+0:41  Hasil simulasi: pada badai dengan saluran tersumbat, genangan jalan 12 sentimeter tanpa NADI, nol dengan NADI. Pada hujan deras saluran sehat, alarm lama bunyi empat kali, NADI nol.
+0:47  NADI Kota. Dari alarm yang berbunyi, jadi sistem yang bertindak. Terinspirasi FloodNet New York, StormHarvester Inggris, dan Opti Amerika Serikat.

@@ -1,0 +1,34 @@
+flowchart LR
+  subgraph I["1 · INDRA: sensor"]
+    S1["S1 hulu"]:::sens
+    S2["S2 gorong-gorong"]:::sens
+    S3["S3 saluran penghubung"]:::sens
+    S4["S4 badan jalan"]:::sens
+    R["Prakiraan hujan"]:::sens
+  end
+  subgraph N["2 · SARAF: jaringan"]
+    L["Node ESP32 + LoRa"]
+    G["Gateway LoRaWAN"]
+  end
+  subgraph O["3 · OTAK: analisis"]
+    M["MQTT broker"]:::brain
+    P["Prediksi vs kenyataan<br/>(model hidrolik)"]:::brain
+    D["Deteksi sumbatan<br/>+ keputusan"]:::brain
+  end
+  subgraph A["4 · TINDAKAN: aktuator"]
+    K["Perintah kerja ke petugas<br/>(WhatsApp)"]:::act
+    B["Pintu bypass G1<br/>-> lapangan"]:::act
+    C["Pintu intake G2<br/>-> kolam retensi"]:::act
+    U["Pompa kolam<br/>-> sungai"]:::act
+    J["Papan jalan"]:::act
+  end
+  W["5 · WARGA: jalan tetap aman"]
+  S1 & S2 & S3 & S4 --> L
+  L -- LoRa --> G -- MQTT --> M --> P --> D
+  R --> P
+  D -- perintah --> K & B & C & U & J
+  K & B & C & U & J --> W
+  W -. "loop tertutup: sensor membaca efek tindakan" .-> S2
+  classDef sens fill:#d6e6fa,stroke:#1f6fd1
+  classDef brain fill:#e5dcf5,stroke:#7a4fc7
+  classDef act fill:#fbe3cc,stroke:#e07a1f
