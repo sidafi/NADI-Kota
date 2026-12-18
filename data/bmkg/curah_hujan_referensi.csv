@@ -1,0 +1,7 @@
+tanggal,lokasi,nilai,satuan,jenis,sumber,catatan
+2023-12-25,Stasiun Geofisika BMKG Bandung,28.8,mm/jam,intensitas per jam (15.40-16.40 WIB),https://www.bmkg.go.id/siaran-pers/bencana-hidrometeorologi-landa-jabar-bgini-penjelasan-bmkg,hanya angka Bandung yang disebut berasal dari stasiun BMKG
+2023-12-25,wilayah Cimahi,70,mm/jam,intensitas per jam (15.30-16.30 WIB),https://www.bmkg.go.id/siaran-pers/bencana-hidrometeorologi-landa-jabar-bgini-penjelasan-bmkg,sumber pengukuran tidak disebut rinci
+2023-12-25,wilayah Purwakarta,56.8,mm/jam,intensitas per jam (14.00-15.00 WIB),https://www.bmkg.go.id/siaran-pers/bencana-hidrometeorologi-landa-jabar-bgini-penjelasan-bmkg,sumber pengukuran tidak disebut rinci
+2023-11,Indonesia (68 dari 7.600 titik pengamatan),>150,mm/hari,kriteria ekstrem,https://cdn.bmkg.go.id/Web/Buletin_Edisi_2023.12.pdf,Buletin BMKG edisi Desember 2023 (data November 2023); nasional bukan khusus Bandung
+2025-12-05,ARG Pintu Air Cibongas (Jawa Barat),70,belum jelas (header: curah hujan / kecepatan angin),dikategorikan ekstrem,https://pikacu.bmkg.go.id/bencana/18074/analysis/download,laporan analisis kejadian; satuan tidak berlabel; bukan lokasi Bojongsoang
+2025-12 s.d. 2026-01,Indonesia (prakiraan),300-500,mm/bulan,prakiraan curah hujan tinggi sampai sangat tinggi,https://lestari.kompas.com/read/2025/12/09/093500786/bmkg-imbau-waspadai-cuaca-ekstrem-selama-natal-2025-dan-tahun-baru-2026?page=all,pernyataan Kepala BMKG via Kompas; prakiraan nasional

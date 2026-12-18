@@ -280,11 +280,13 @@ NADI-Kota/
 │   └── index.html            # versi awal: simulasi konsep NADI (abstrak, non-peta)
 ├── docs/
 │   ├── img/                  # screenshot simulasi + gambar hardware (PNG)
+│   ├── data-bmkg.md          # data hujan BMKG dan perbandingan dengan simulasi
 │   ├── data-pendukung.md     # ukuran sungai, berita banjir, kebijakan, daftar data yang perlu dicari
 │   ├── diagram/              # arsitektur.mmd, flowchart.mmd, gambar hardware (SVG)
 │   └── Spesifikasi_Tegalluar_v2_draf.md
 ├── data/
-│   └── tegalluar_osm.json    # data OpenStreetMap kawasan Tegalluar
+│   ├── tegalluar_osm.json    # data OpenStreetMap kawasan Tegalluar
+│   └── bmkg/                 # angka acuan hujan BMKG (CSV) + cara unduh data mentah
 ├── tools/
 │   └── ambil_osm_tegalluar.py  # skrip pengambil data OSM (Overpass)
 └── video/                    # video penjelasan (gaya reels dan 8-bit) + naskah voice-over
@@ -334,6 +336,7 @@ Karena ini konsep (ide), data berfungsi sebagai **bukti masalah**, bukan bukti s
   ![Ci Keruh dari atas](docs/img/cikeruh-panorama.jpg)
 
 - **Berita banjir** berulang di Tegalluar dan Bojongsoang (2021 sampai 2025), serta rencana kolam retensi Tegalluar oleh Pemkab Bandung.
+- **Data BMKG** (intensitas hujan per jam, peringatan dini, musim hujan) dan perbandingannya dengan angka hujan di simulasi: [`docs/data-bmkg.md`](docs/data-bmkg.md).
 - **Daftar data yang masih perlu dicari** (BMKG, BPBD, BBWS, BPS, jurnal).
 
 Detail dan tautan sumber: [`docs/data-pendukung.md`](docs/data-pendukung.md).
