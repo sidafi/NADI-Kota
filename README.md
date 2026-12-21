@@ -319,7 +319,6 @@ Mengambil ulang data OSM: `python3 tools/ambil_osm_tegalluar.py` (butuh akses ke
 
 - Peta: © kontributor [OpenStreetMap](https://www.openstreetmap.org/copyright), lisensi ODbL.
 - Grafik 3D: [Three.js](https://threejs.org/) r128.
-- Konsep dan pengembangan: Daffi, Politeknik Manufaktur Bandung (Polman Bandung).
 - Dibuat dengan bantuan Claude (Anthropic) untuk simulasi, diagram, dan dokumentasi.
 
 Lisensi kode dan dokumen: tentukan sesuai kebutuhan (misalnya MIT untuk kode). Data OSM tetap tunduk pada ODbL.

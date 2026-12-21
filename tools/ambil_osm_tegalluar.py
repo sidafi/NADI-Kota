@@ -16,7 +16,7 @@ LAYERS = {  # query kecil per layer supaya server tidak kewalahan
 
 def post(url, q):
     req = urllib.request.Request(url, data=urllib.parse.urlencode({"data": q}).encode(),
-                                 headers={"User-Agent": "NADI-Kota-student-project/1.0 (polman bandung)"})
+                                 headers={"User-Agent": "NADI-Kota-student-project/1.0"})
     raw = urllib.request.urlopen(req, timeout=120).read().decode("utf-8", "replace")
     try: return json.loads(raw)
     except Exception: raise RuntimeError("bukan JSON: " + raw[:150].replace("\n", " "))
